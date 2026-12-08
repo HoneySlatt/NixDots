@@ -1,7 +1,7 @@
 # One set of rules and skills for every AI agent: agents/AGENTS.md holds the owner's rules and
 # agents/skills/ the skills, and each tool reads them where it looks for its own. Change them here,
 # then rebuild.
-{ lib, pkgs, ... }:
+{ lib, pkgs, inputs, ... }:
 let
   rules = ./agents/AGENTS.md;
   skills = ./agents/skills;
@@ -15,7 +15,8 @@ let
   # The marks of providers that are down, and whether one is back (the delegate skill, section "A
   # provider that is down").
   providerCheck = script "provider-check" (with pkgs; [ coreutils curl gnused jq util-linux yq-go ]);
-  headlessInner = script "agent-headless-inner" (with pkgs; [ coreutils dbus iproute2 sway-unwrapped util-linux weston ]);
+  yuna = inputs.yuna.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  headlessInner = script "agent-headless-inner" (with pkgs; [ coreutils dbus iproute2 sway-unwrapped util-linux yuna ]);
   # Each skill's files linked one by one, so that skills the tools install themselves can sit beside
   # them.
   skillsIn = target: {

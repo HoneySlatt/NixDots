@@ -23,6 +23,7 @@
     kimi-code
     deepseek-harness
     grok-build
+    qwen-code
     claude-code
     mistral-vibe
     goose-desktop
@@ -34,9 +35,6 @@
     tsukimi
     cider-2
     spotify
-
-    # Gaming
-    kytyps5
 
     # Creation and office
     pkgsRocm.blender

@@ -146,8 +146,13 @@ others), in every project. Each tool reads this one file where it looks for its 
 
 - The services that run agents have no display and no sound (`agents/isolation.nix`).
 - Run a program with a window through `agent-headless -- <command>`, or a project's own headless
-  script. It gets its own compositor (`--sway` for a layer-shell client), runtime folder and session
-  bus, throwaway XDG folders, no network unless `--net`; all of it stops at the end.
+  script. It gets its own compositor, runtime folder and session bus, throwaway XDG folders, no
+  network unless `--net`; all of it stops at the end.
+- The headless compositor is Yuna, the owner's own, in every project, never a headless Sway.
+  `agent-headless` starts it on the owner's screen, 3840x2160 at 240 Hz; `--output MODE` gives
+  another (VRR and HDR too), `--gpu` draws on the card, for a program that hands over its buffers.
+  Only a layer-shell client (a desktop shell) still takes `--sway`, until Yuna offers that protocol.
+  A project whose scripts start Sway themselves moves to Yuna when its headless runs are next needed.
 - Reach the desktop only through `owner-desktop -- <command>`, where the project allows it, for what
   needs the real compositor or GPU.
 - Never hold back for a game: the owner's activity sets the priority, the game when the owner

@@ -9,6 +9,7 @@ secrets/age-keys.txt.pub
 # Build artifacts
 /.direnv
 /.envrc
+/pkgs/__pycache__/
 
 # Home-manager
 .home-manager-backup-*

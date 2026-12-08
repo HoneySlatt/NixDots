@@ -9,10 +9,7 @@ import subprocess
 import sys
 
 
-PACKAGES = (
-    "nym-vpnd", "nuvio", "rqbit-desktop", "kimi-code",
-    "zcode", "kytyps5",
-)
+PACKAGES = ("nym-vpnd", "nuvio", "rqbit-desktop", "kimi-code", "zcode")
 
 
 def output(*args):
@@ -60,7 +57,7 @@ def github_release(package):
         latest = tag[len(prefix):]
         asset = asset_template.format(version=latest)
         if any(item["name"] == asset for item in release["assets"]):
-            return version(latest), None
+            return version(latest)
     raise ValueError(f"No release with a matching Linux asset for {package}")
 
 
@@ -70,10 +67,10 @@ def kimi_latest():
         manifest = fetch("https://code.kimi.ai/kimi-code" + suffix)
     except subprocess.CalledProcessError:
         manifest = fetch("https://code.kimi.com/kimi-code" + suffix)
-    return version(manifest.strip()), None
+    return version(manifest.strip())
 
 
-def latest_pin(package):
+def latest_version(package):
     if package in ("nym-vpnd", "nuvio", "rqbit-desktop"):
         return github_release(package)
     if package == "kimi-code":
@@ -86,21 +83,11 @@ def latest_pin(package):
         )
         if not versions:
             raise ValueError("No ZCode Linux release on the download page")
-        return max(versions, key=lambda v: tuple(map(int, v.split(".")))), None
-    commit = json.loads(fetch("https://api.github.com/repos/KytyPS5/KytyPS5/commits?per_page=1"))[0]
-    revision = commit["sha"]
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise ValueError("Invalid KytyPS5 commit")
-    return "0-unstable-" + commit["commit"]["committer"]["date"][:10], revision
+        return max(versions, key=lambda v: tuple(map(int, v.split("."))))
+    raise ValueError(f"Unsupported package: {package}")
 
 
-def prefetch(text, latest, revision):
-    if revision:
-        result = json.loads(output(
-            "nix-prefetch-git", "--url", "https://github.com/KytyPS5/KytyPS5.git",
-            "--rev", revision, "--fetch-submodules",
-        ))
-        return result["hash"]
+def prefetch(text, latest):
     url = field(text, "url").replace("${version}", latest)
     return json.loads(output("nix", "store", "prefetch-file", "--json", url))["hash"]
 
@@ -109,17 +96,15 @@ def update(root, package):
     file = root / "pkgs" / package / "default.nix"
     original = file.read_text()
     current = field(original, "version")
-    latest, revision = latest_pin(package)
-    if latest == current and (not revision or revision == field(original, "rev")):
+    latest = latest_version(package)
+    if latest == current:
         print(f"{package} is up to date ({current})")
         return
     print(f"Updating {package}: {current} -> {latest}", flush=True)
-    digest = prefetch(original, latest, revision)
+    digest = prefetch(original, latest)
     if not re.fullmatch(r"sha256-[A-Za-z0-9+/]{43}=", digest):
         raise ValueError("Prefetch returned an invalid SHA-256 hash")
     candidate = replace_field(replace_field(original, "version", latest), "hash", digest)
-    if revision:
-        candidate = replace_field(candidate, "rev", revision)
     try:
         file.write_text(candidate)
         # path: includes local package files without requiring git staging.

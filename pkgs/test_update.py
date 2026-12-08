@@ -23,24 +23,24 @@ class UpdateTests(unittest.TestCase):
         data = [dict(tag_name=tag, prerelease=pre, draft=False, assets=[dict(name=asset)])
                 for tag, pre, asset in releases]
         with patch.object(updater, "fetch", return_value=json.dumps(data)):
-            self.assertEqual(updater.latest_pin("nym-vpnd"), ("7.0", None))
+            self.assertEqual(updater.latest_version("nym-vpnd"), "7.0")
 
     def test_nuvio_preserves_alpha_version(self):
         release = dict(tag_name="1.0-alpha", prerelease=False, draft=False,
                        assets=[dict(name="Nuvio-Linux-x86_64-1.0-alpha.AppImage")])
         with patch.object(updater, "fetch", return_value=json.dumps([release])):
-            self.assertEqual(updater.latest_pin("nuvio"), ("1.0-alpha", None))
+            self.assertEqual(updater.latest_version("nuvio"), "1.0-alpha")
 
     def test_missing_linux_release_is_an_error(self):
         with patch.object(updater, "fetch", return_value="[]"):
             with self.assertRaises(ValueError):
-                updater.latest_pin("rqbit-desktop")
+                updater.latest_version("rqbit-desktop")
 
     def test_kimi_cli_manifest_and_official_fallback(self):
         with patch.object(updater, "fetch", side_effect=[
             subprocess.CalledProcessError(22, "curl"), "1.2.3\n",
         ]) as fetch:
-            self.assertEqual(updater.latest_pin("kimi-code"), ("1.2.3", None))
+            self.assertEqual(updater.latest_version("kimi-code"), "1.2.3")
             self.assertIn("code.kimi.com", fetch.call_args.args[0])
 
     def test_zcode_uses_highest_linux_version(self):
@@ -48,15 +48,13 @@ class UpdateTests(unittest.TestCase):
                         for v, arch in [("3.9.0", "linux-x64"), ("3.10.0", "linux-x64"),
                                         ("4.0.0", "macos-arm64")])
         with patch.object(updater, "fetch", return_value=page):
-            self.assertEqual(updater.latest_pin("zcode"), ("3.10.0", None))
+            self.assertEqual(updater.latest_version("zcode"), "3.10.0")
 
-    def test_prefetch_uses_versioned_url_and_recursive_git_hash(self):
+    def test_prefetch_uses_versioned_url(self):
         text = '    url = "https://example.com/${version}/app.tar.gz";\n'
         with patch.object(updater, "output", return_value=json.dumps(dict(hash=HASH))) as output:
-            self.assertEqual(updater.prefetch(text, "2.0", None), HASH)
+            self.assertEqual(updater.prefetch(text, "2.0"), HASH)
             self.assertEqual(output.call_args.args[-1], "https://example.com/2.0/app.tar.gz")
-            self.assertEqual(updater.prefetch(text, "2.0", "f" * 40), HASH)
-            self.assertIn("--fetch-submodules", output.call_args.args)
 
     def test_failed_prefetch_does_not_edit_package(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -65,7 +63,7 @@ class UpdateTests(unittest.TestCase):
             file.parent.mkdir(parents=True)
             original = '  version = "1.0";\n    hash = "old";\n'
             file.write_text(original)
-            with patch.object(updater, "latest_pin", return_value=("2.0", None)), \
+            with patch.object(updater, "latest_version", return_value="2.0"), \
                  patch.object(updater, "prefetch", side_effect=subprocess.CalledProcessError(1, "nix")):
                 with self.assertRaises(subprocess.CalledProcessError):
                     updater.update(root, "nuvio")
@@ -80,23 +78,20 @@ class UpdateTests(unittest.TestCase):
                 original = (Path(__file__).parent / package / "default.nix").read_text()
                 original += "\n# unrelated local work\n"
                 file.write_text(original)
-                revision = "f" * 40 if package == "kytyps5" else None
-                latest = "0-unstable-2099-01-01" if revision else "99.0.0"
-                with patch.object(updater, "latest_pin", return_value=(latest, revision)), \
+                latest = "99.0.0"
+                with patch.object(updater, "latest_version", return_value=latest), \
                      patch.object(updater, "prefetch", return_value=HASH), \
                      patch.object(updater.subprocess, "run") as build:
                     updater.update(root, package)
                 expected = updater.replace_field(original, "version", latest)
                 expected = updater.replace_field(expected, "hash", HASH)
-                if revision:
-                    expected = updater.replace_field(expected, "rev", revision)
                 self.assertEqual(file.read_text(), expected)
                 self.assertIn(f"path:{root}#nixosConfigurations.desktop.pkgs.{package}", build.call_args.args[0])
                 self.assertIn("--no-write-lock-file", build.call_args.args[0])
 
     def test_no_change_skips_prefetch_and_build(self):
         current = updater.field((Path(__file__).parent / "kimi-code/default.nix").read_text(), "version")
-        with patch.object(updater, "latest_pin", return_value=(current, None)), \
+        with patch.object(updater, "latest_version", return_value=current), \
              patch.object(updater, "prefetch") as prefetch, \
              patch.object(updater.subprocess, "run") as build:
             updater.update(Path(__file__).resolve().parent.parent, "kimi-code")
@@ -110,7 +105,7 @@ class UpdateTests(unittest.TestCase):
             file.parent.mkdir(parents=True)
             original = '  version = "1.0";\n    hash = "old";\n# local changes\n'
             file.write_text(original)
-            with patch.object(updater, "latest_pin", return_value=("2.0", None)), \
+            with patch.object(updater, "latest_version", return_value="2.0"), \
                  patch.object(updater, "prefetch", return_value=HASH), \
                  patch.object(updater.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "nix")):
                 with self.assertRaises(subprocess.CalledProcessError):

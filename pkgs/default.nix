@@ -6,7 +6,6 @@ let
 in
 {
   kimi-code = final.callPackage ./kimi-code { };
-  kytyps5 = final.callPackage ./kytyps5 { };
   nuvio = final.callPackage ./nuvio { };
   nym-vpnd = final.callPackage ./nym-vpnd { };
   rootapp = final.callPackage ./rootapp { };

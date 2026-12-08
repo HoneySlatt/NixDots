@@ -292,6 +292,17 @@ for compositor in "" --sway; do
         pkill -f 'sleep 424[2]'
     fi
 done
+# The default is Yuna on the owner's screen; --output gives another. The mode is printed in mHz by
+# wayland-info ("refresh: 240.000 Hz").
+mode() { "$headless" "$@" -- "$wayland_info" -i wl_output 2>&1 | tr -s ' \t\n' ' '; }
+out=$(mode)
+[[ $out == *"width: 3840 px, height: 2160 px, refresh: 240.000 Hz"* ]] ||
+    { echo "FAIL agent-headless's output: $out"; failures=$((failures + 1)); }
+out=$(mode --output 1280x720@60,1)
+[[ $out == *"width: 1280 px, height: 720 px, refresh: 60.000 Hz"* ]] ||
+    { echo "FAIL agent-headless --output: $out"; failures=$((failures + 1)); }
+expect "agent-headless refuses an output Yuna does not take" 1 "$headless" --output nonsense -- true
+expect "agent-headless refuses --sway with Yuna's options" 2 "$headless" --sway --output 1280x720@60,1 -- true
 expect "agent-headless passes the command's exit code" 7 "$headless" -- sh -c 'exit 7'
 expect "agent-headless refuses a missing command" 2 "$headless" --
 

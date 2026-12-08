@@ -36,6 +36,9 @@
       url = "github:HoneySlatt/Slatty";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The owner's compositor: what agent-headless starts (modules/home/programs/agents.nix). Its own
+    # nixpkgs, so that it draws with the Mesa its tests use; a newer revision is taken here.
+    yuna.url = "git+file:///NAS/Projects/Yuna?rev=b7aaf8a4f955fd0ef0109c5c02e2631bb3badbd0";
     # Pluto server: local fork of T3 Code (see ~/Projects/pluto-server/PLUTO.md)
     pluto-server = {
       url = "git+file:///home/honey/Projects/pluto-server?ref=pluto";
@@ -66,7 +69,6 @@
     in
     {
       packages.x86_64-linux.kimi-code = (nixpkgs.legacyPackages.x86_64-linux.extend (import ./pkgs inputs)).kimi-code;
-      packages.x86_64-linux.kytyps5 = (nixpkgs.legacyPackages.x86_64-linux.extend (import ./pkgs inputs)).kytyps5;
       packages.x86_64-linux.nym-vpnd = (nixpkgs.legacyPackages.x86_64-linux.extend (import ./pkgs inputs)).nym-vpnd;
       packages.x86_64-linux.zcode = (nixpkgs.legacyPackages.x86_64-linux.extend (import ./pkgs inputs)).zcode;
 

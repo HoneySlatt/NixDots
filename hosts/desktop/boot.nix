@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 {
   boot = {
@@ -35,6 +35,10 @@
     # Unlock every AMD GPU tuning knob (used by LACT)
     kernelParams = [ "amdgpu.ppfeaturemask=0xffffffff" ];
     initrd.kernelModules = [ "amdgpu" ];
+    # amdgpu with AMDGPU_VM_EXPLICIT_SYNC, for RealVI (GTA VI): a freed mapping no longer waits for all of the
+    # program's work on the card. Only a program that asks for the flag sees a change. Built for Linux 7.3.5 alone:
+    # at a kernel update, check the patch against the new source or remove this line. To go back: remove it, rebuild, reboot.
+    extraModulePackages = [ (config.boot.kernelPackages.callPackage ./amdgpu-explicit-sync { }) ];
     # NT synchronization primitives for Wine/Proton
     kernelModules = [ "ntsync" ];
   };

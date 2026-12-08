@@ -17,7 +17,7 @@
 
 @import "https://userstyles.catppuccin.com/lib/std/v1.less";
 
-@-moz-document domain("codeberg.org") {
+@-moz-document domain("codeberg.org"), url-prefix("http://127.0.0.1:8929/") {
   :root {
     #catppuccin(@darkFlavor);
   }
@@ -74,12 +74,12 @@
     --color-input-border: @surface1;
     --color-input-border-hover: @surface2;
     --color-placeholder-text: @subtext0;
-    --color-nav-bg: @accent;
-    --color-nav-text: @crust;
-    --color-nav-hover-bg: mix(@accent, @base, 85%);
-    --color-nav-active: mix(@accent, @base, 75%);
-    --color-navbar: @accent;
-    --color-navbar-transparent: fade(@accent, 0%);
+    --color-nav-bg: @base;
+    --color-nav-text: @text;
+    --color-nav-hover-bg: @surface0;
+    --color-nav-active: @surface1;
+    --color-navbar: @base;
+    --color-navbar-transparent: fade(@base, 0%);
     --color-secondary-nav-bg: @surface0;
     --color-link: @accent;
     --color-link-active: @accent;
@@ -215,31 +215,31 @@
 
     #navbar {
       // Codeberg redeclares these tokens directly on the navbar.
-      --color-nav-bg: @accent;
+      --color-nav-bg: @base;
       --color-primary: @accent;
-      --color-text: @base;
-      --color-nav-hover-bg: mix(@accent, @base, 85%);
-      --color-nav-active: mix(@accent, @base, 75%);
+      --color-text: @text;
+      --color-nav-hover-bg: @surface0;
+      --color-nav-active: @surface1;
       --color-contrast-boost: transparent;
       text-shadow: none;
 
       a#navbar-logo {
         img {
-          #codeberg-logo(@base);
+          #codeberg-logo(@text);
         }
       }
 
       .menu {
         > a, button, details > summary {
-          color: @base !important;
+          color: @text !important;
         }
 
         .donation-pretty {
-          --color-secondary-alpha-60: fade(darken(@accent, 10%), 60%)
+          --color-secondary-alpha-60: fade(@text, 60%)
             !important;
 
           &:hover {
-            background: darken(@accent, 3%) !important;
+            background: @surface0 !important;
           }
         }
       }
@@ -255,5 +255,11 @@
         color: @blue !important;
       }
     }
+  }
+}
+
+@-moz-document url-prefix("http://127.0.0.1:8929/") {
+  :root #navbar a#navbar-logo img {
+    content: normal;
   }
 }

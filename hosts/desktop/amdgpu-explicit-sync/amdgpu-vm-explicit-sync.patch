@@ -1,0 +1,600 @@
+drm/amdgpu: AMDGPU_VM_EXPLICIT_SYNC for VA replaces, v4 (for Linux 7.3.5, not upstream)
+
+A mapping freed by a replace is cleared in the page tables only after every
+command submission of its VM has ended (amdgpu_vm_clear_freed syncs to the root
+PD's reservation, AMDGPU_SYNC_EQ_OWNER). For a program that streams sparse
+resources this drains the GPU at every change.
+
+With AMDGPU_VM_EXPLICIT_SYNC (1 << 12) on a replace, what the replace frees is
+not cleared at all: amdgpu_vm_bo_clear_mappings() trims it to the replaced
+range, the new mapping covers that range, and the new mapping's entries,
+written in the same ioctl, overwrite the old ones. Work already submitted sees
+the old mapping or the new one there, never an invalid or PRT entry in
+between. The freed mappings are released with the update's fence, and
+vm->last_update takes that fence, so every later submission waits for the new
+entries whether it lists the BO or not.
+
+A directory entry that changes in that ioctl (a new page table under a large
+entry the replace split, whose other entries are written later) still waits
+for the VM's submissions, as the clear would have: work in flight never sees
+the rest of the split entry go invalid. vm->pdes_after_work keeps that wait
+for the next directory update if this one fails or never runs.
+
+Both updates flush the TLB once their fence signals (vm->tlb_seq moves then).
+The page-table update's flush alone is not enough when the directory changes
+too: a submission made before the replace can take its VMID after that flush,
+cache the old directory entry, and run until the directory update, which
+waits for it. A later submission would then find no newer flush and keep that
+entry. The directory update's own flush closes this: every later submission
+waits for it, so no later submission keeps a translation to the old memory.
+
+The flag changes nothing when the new BO is not in VRAM or GTT (its entries
+would be invalid over live ones until it is validated again), for a userptr
+BO (after an MMU invalidation its pages are stale until the next submission),
+and under amdgpu.vm_debug: the freed range is then cleared after the VM's
+work, as without it. The flag is refused (EINVAL) on map, unmap and clear, and
+with AMDGPU_VM_DELAY_UPDATE: a freed range with no new mapping over it, or a
+new mapping written later, would show work in flight a hole. Programs that
+don't set the bit are unchanged.
+
+Bits 10 and 11 were earlier versions, never to be used again: v1 (bit 10)
+wrote a replace's freed range as PRT before the new mapping and faulted scalar
+loads in flight; v2 and v3 (bit 11) lacked the directory update's flush, and
+v2 the first flush and the residency check. Kernels without this patch, and
+those versions, refuse bit 12, so a program that probes for it never pairs
+with them.
+diff -ru a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c c/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
++++ c/drivers/gpu/drm/amd/amdgpu/amdgpu_gem.c
+@@ -759,6 +759,8 @@
+  * @vm: vm to update
+  * @bo_va: bo_va to update
+  * @operation: map, unmap or clear
++ * @overwritten: mappings a replace with AMDGPU_VM_EXPLICIT_SYNC freed, off
++ * vm->freed: the new mapping's entries overwrite them
+  *
+  * Update the bo_va directly after setting its address. Errors are not
+  * vital here, so they are not reported back to userspace.
+@@ -770,15 +772,28 @@
+ amdgpu_gem_va_update_vm(struct amdgpu_device *adev,
+ 			struct amdgpu_vm *vm,
+ 			struct amdgpu_bo_va *bo_va,
+-			uint32_t operation)
++			uint32_t operation,
++			struct list_head *overwritten)
+ {
+ 	struct dma_fence *fence;
+ 	int r = 0;
+ 
+-	/* If the VM is not ready return only a stub. */
+-	if (!amdgpu_vm_ready(vm))
++	/*
++	 * If the VM is not ready return only a stub. Mappings to overwrite go
++	 * back to be cleared as without the flag, after the VM's work.
++	 */
++	if (!amdgpu_vm_ready(vm)) {
++		list_splice_init(overwritten, &vm->freed);
+ 		return dma_fence_get_stub();
++	}
+ 
++	/*
++	 * Without a clear that waits for the VM's work, a directory that
++	 * changes waits for it itself: this one's update, and any later one
++	 * until an update succeeded, if this one fails or never runs.
++	 */
++	if (!list_empty(overwritten))
++		vm->pdes_after_work = true;
+ 
+ 	/*
+ 	 * First clean up any freed mappings in the VM.
+@@ -794,14 +809,26 @@
+ 	/* For MAP/REPLACE we also need to update the BO mappings. */
+ 	if (operation == AMDGPU_VA_OP_MAP ||
+ 	    operation == AMDGPU_VA_OP_REPLACE) {
+-		r = amdgpu_vm_bo_update(adev, bo_va, false);
++		/*
++		 * Entries written over live ones flush the TLB, as the clear
++		 * would have.
++		 */
++		if (list_empty(overwritten))
++			r = amdgpu_vm_bo_update(adev, bo_va, false);
++		else
++			r = amdgpu_vm_bo_update_overwrite(adev, bo_va);
+ 		if (r)
+ 			goto error;
+ 	}
+ 
+-	/* Always update PDEs after we touched the mappings. */
++	/*
++	 * Always update PDEs after we touched the mappings. The new mapping's
++	 * entries are queued by now: on an error there, the overwritten
++	 * mappings are still freed below, and vm->pdes_after_work makes the
++	 * next directory update wait for the VM's work.
++	 */
+ 	r = amdgpu_vm_update_pdes(adev, vm, false);
+-	if (r)
++	if (r && list_empty(overwritten))
+ 		goto error;
+ 
+ 	if ((operation == AMDGPU_VA_OP_MAP ||
+@@ -825,9 +852,24 @@
+ 		fence = dma_fence_get(vm->last_update);
+ 	}
+ 
++	/*
++	 * The new mapping's entries are queued over the overwritten ones. Every
++	 * later submission waits for them through vm->last_update, whether it
++	 * lists the BO or not: none may run on the old entries.
++	 */
++	if (!list_empty(overwritten)) {
++		amdgpu_vm_free_overwritten(adev, vm, overwritten, fence);
++		dma_fence_put(vm->last_update);
++		vm->last_update = dma_fence_get(fence);
++		if (r && r != -ERESTARTSYS)
++			DRM_ERROR("Couldn't update BO_VA (%d)\n", r);
++	}
++
+ 	return fence;
+ 
+ error:
++	/* The new mapping's entries may be unwritten: cleared as without the flag. */
++	list_splice_init(overwritten, &vm->freed);
+ 	if (r && r != -ERESTARTSYS)
+ 		DRM_ERROR("Couldn't update BO_VA (%d)\n", r);
+ 
+@@ -840,9 +882,9 @@
+ 	const uint32_t valid_flags = AMDGPU_VM_DELAY_UPDATE |
+ 		AMDGPU_VM_PAGE_READABLE | AMDGPU_VM_PAGE_WRITEABLE |
+ 		AMDGPU_VM_PAGE_EXECUTABLE | AMDGPU_VM_MTYPE_MASK |
+-		AMDGPU_VM_PAGE_NOALLOC;
++		AMDGPU_VM_PAGE_NOALLOC | AMDGPU_VM_EXPLICIT_SYNC;
+ 	const uint32_t prt_flags = AMDGPU_VM_DELAY_UPDATE |
+-		AMDGPU_VM_PAGE_PRT;
++		AMDGPU_VM_PAGE_PRT | AMDGPU_VM_EXPLICIT_SYNC;
+ 
+ 	struct drm_amdgpu_gem_va *args = data;
+ 	struct drm_gem_object *gobj;
+@@ -854,6 +896,10 @@
+ 	struct dma_fence_chain *timeline_chain = NULL;
+ 	struct drm_exec exec;
+ 	uint64_t vm_size, tmp;
++	bool explicit_sync;
++	uint32_t map_flags;
++	LIST_HEAD(freed_before);
++	LIST_HEAD(overwritten);
+ 	int r = 0;
+ 
+ 	/* Validate virtual address range against reserved regions. */
+@@ -907,6 +953,20 @@
+ 	    args->vm_timeline_syncobj_out)
+ 		return -EINVAL;
+ 
++	/*
++	 * AMDGPU_VM_EXPLICIT_SYNC: a replace written at once, whose new mapping
++	 * covers all it frees. Under debug_vm the update may not run here: the
++	 * flag then changes nothing. Nor where the new BO is not resident
++	 * (below, once it is locked).
++	 */
++	if (args->flags & AMDGPU_VM_EXPLICIT_SYNC &&
++	    (args->operation != AMDGPU_VA_OP_REPLACE ||
++	     args->flags & AMDGPU_VM_DELAY_UPDATE))
++		return -EINVAL;
++	explicit_sync = args->flags & AMDGPU_VM_EXPLICIT_SYNC &&
++		!adev->debug_vm;
++	map_flags = args->flags & ~AMDGPU_VM_EXPLICIT_SYNC;
++
+ 	if ((args->operation != AMDGPU_VA_OP_CLEAR) &&
+ 	    !(args->flags & AMDGPU_VM_PAGE_PRT)) {
+ 		gobj = drm_gem_object_lookup(filp, args->handle);
+@@ -941,6 +1001,22 @@
+ 			goto error;
+ 	}
+ 
++	/*
++	 * The new entries are valid only for a BO in VRAM or GTT
++	 * (amdgpu_ttm_tt_pde_flags()): elsewhere they would be invalid entries
++	 * over live ones until the BO is validated again. The flag then
++	 * changes nothing: the freed range is cleared after the VM's work.
++	 * Nor for a userptr BO: after an MMU invalidation it stays in GTT with
++	 * stale pages until the next submission validates it again.
++	 * PRT entries need no BO.
++	 */
++	if (explicit_sync && abo &&
++	    (!(abo->tbo.resource &&
++	       (abo->tbo.resource->mem_type == TTM_PL_VRAM ||
++		abo->tbo.resource->mem_type == TTM_PL_TT)) ||
++	     amdgpu_ttm_tt_get_usermm(abo->tbo.ttm)))
++		explicit_sync = false;
++
+ 	/* Resolve the BO-VA mapping for this VM/BO combination. */
+ 	if (abo) {
+ 		bo_va = amdgpu_vm_bo_find(&fpriv->vm, abo);
+@@ -967,11 +1043,19 @@
+ 	if (r)
+ 		goto error;
+ 
++	/*
++	 * The mappings the replace frees are told apart from those freed before
++	 * it by setting the earlier ones aside; the root PD's reservation, held,
++	 * covers the list.
++	 */
++	if (explicit_sync)
++		list_splice_init(&fpriv->vm.freed, &freed_before);
++
+ 	switch (args->operation) {
+ 	case AMDGPU_VA_OP_MAP:
+ 		r = amdgpu_vm_bo_map(adev, bo_va, args->va_address,
+ 				     args->offset_in_bo, args->map_size,
+-				     args->flags);
++				     map_flags);
+ 		break;
+ 	case AMDGPU_VA_OP_UNMAP:
+ 		r = amdgpu_vm_bo_unmap(adev, bo_va, args->va_address);
+@@ -985,13 +1069,25 @@
+ 	case AMDGPU_VA_OP_REPLACE:
+ 		r = amdgpu_vm_bo_replace_map(adev, bo_va, args->va_address,
+ 					     args->offset_in_bo, args->map_size,
+-					     args->flags);
++					     map_flags);
+ 		break;
+ 	default:
+ 		break;
+ 	}
+ 
+ 	/*
++	 * A replace frees only what lies in its range (amdgpu_vm_bo_clear_mappings()
++	 * trims them to it), and its new mapping covers that range: the new
++	 * mapping's entries overwrite theirs, which are never cleared. A failed
++	 * replace freed nothing.
++	 */
++	if (explicit_sync) {
++		if (!r)
++			list_splice_init(&fpriv->vm.freed, &overwritten);
++		list_splice(&freed_before, &fpriv->vm.freed);
++	}
++
++	/*
+ 	 * Once the VA operation is done, update the VM and obtain the fence
+ 	 * that represents the last relevant update for this mapping. This
+ 	 * fence can then be exported to the user-visible VM timeline.
+@@ -1001,7 +1097,7 @@
+ 		struct dma_fence *fence;
+ 
+ 		fence = amdgpu_gem_va_update_vm(adev, &fpriv->vm, bo_va,
+-						args->operation);
++						args->operation, &overwritten);
+ 		if (timeline_syncobj) {
+ 			if (!args->vm_timeline_point) {
+ 				/* Replace the existing fence when no point is given. */
+diff -ru a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c c/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
++++ c/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.c
+@@ -988,21 +988,30 @@
+ 	return result;
+ }
+ 
++static void
++amdgpu_vm_tlb_flush(struct amdgpu_vm_update_params *params,
++		    struct dma_fence **fence,
++		    struct amdgpu_vm_tlb_seq_struct *tlb_cb);
++
+ /**
+- * amdgpu_vm_update_pdes - make sure that all directories are valid
++ * amdgpu_vm_update_pdes_sync - make sure that all directories are valid
+  *
+  * @adev: amdgpu_device pointer
+  * @vm: requested vm
+  * @immediate: submit immediately to the paging queue
++ * @sync: what the update waits for, or NULL
++ * @flush_tlb: flush the TLB once the update's fence signals
+  *
+  * Makes sure all directories are up to date.
+  *
+  * Returns:
+  * 0 for success, error for failure.
+  */
+-int amdgpu_vm_update_pdes(struct amdgpu_device *adev,
+-			  struct amdgpu_vm *vm, bool immediate)
++static int amdgpu_vm_update_pdes_sync(struct amdgpu_device *adev,
++				      struct amdgpu_vm *vm, bool immediate,
++				      struct amdgpu_sync *sync, bool flush_tlb)
+ {
++	struct amdgpu_vm_tlb_seq_struct *tlb_cb = NULL;
+ 	struct amdgpu_vm_update_params params;
+ 	struct amdgpu_vm_bo_base *entry, *tmp;
+ 	bool flush_tlb_needed = false;
+@@ -1021,7 +1030,15 @@
+ 	params.vm = vm;
+ 	params.immediate = immediate;
+ 
+-	r = vm->update_funcs->prepare(&params, NULL,
++	if (flush_tlb) {
++		tlb_cb = kmalloc_obj(*tlb_cb);
++		if (!tlb_cb) {
++			r = -ENOMEM;
++			goto error;
++		}
++	}
++
++	r = vm->update_funcs->prepare(&params, sync,
+ 				      AMDGPU_KERNEL_JOB_ID_VM_UPDATE_PDES);
+ 	if (r)
+ 		goto error;
+@@ -1042,16 +1059,91 @@
+ 	if (flush_tlb_needed)
+ 		atomic64_inc(&vm->tlb_seq);
+ 
++	if (tlb_cb) {
++		amdgpu_vm_tlb_flush(&params, &vm->last_update, tlb_cb);
++		tlb_cb = NULL;
++	}
++
+ 	list_for_each_entry_safe(entry, tmp, &vm->kernel.needs_update,
+ 				 vm_status)
+ 		amdgpu_vm_bo_idle(entry);
+ 
+ error:
++	kfree(tlb_cb);
+ 	drm_dev_exit(idx);
+ 	return r;
+ }
+ 
+ /**
++ * amdgpu_vm_update_pdes_after_work - update the directories once the VM's
++ * command submissions have ended
++ *
++ * @adev: amdgpu_device pointer
++ * @vm: requested vm
++ *
++ * A directory entry that changes may point a range at a new page table, whose
++ * entries are invalid but where the update just made wrote them; a large entry
++ * split by that update showed other mappings there. Work already submitted must
++ * not see that change: the update waits for it, as a clear of freed mappings
++ * does (amdgpu_vm_clear_freed()). vm->pdes_after_work stays set until an
++ * update is queued, so that an update that failed is made again the same way.
++ *
++ * The TLB is flushed once the update's fence signals (vm->tlb_seq moves
++ * then), whether or not an entry was marked moved: a new page table is not.
++ * The flush of the page-table update before it can land first, taken by a
++ * submission that then caches the old directory entry until it ends; every
++ * later submission waits for this update and so flushes again.
++ *
++ * Returns:
++ * 0 for success, error for failure.
++ */
++static int amdgpu_vm_update_pdes_after_work(struct amdgpu_device *adev,
++					    struct amdgpu_vm *vm)
++{
++	struct amdgpu_sync sync;
++	int r;
++
++	if (list_empty(&vm->kernel.needs_update)) {
++		vm->pdes_after_work = false;
++		return 0;
++	}
++
++	amdgpu_sync_create(&sync);
++	r = amdgpu_sync_resv(adev, &sync, vm->root.bo->tbo.base.resv,
++			     AMDGPU_SYNC_EQ_OWNER, vm);
++	if (!r)
++		r = amdgpu_vm_update_pdes_sync(adev, vm, false, &sync, true);
++	if (!r)
++		vm->pdes_after_work = false;
++	amdgpu_sync_free(&sync);
++	return r;
++}
++
++/**
++ * amdgpu_vm_update_pdes - make sure that all directories are valid
++ *
++ * @adev: amdgpu_device pointer
++ * @vm: requested vm
++ * @immediate: submit immediately to the paging queue
++ *
++ * Makes sure all directories are up to date. After a replace with
++ * AMDGPU_VM_EXPLICIT_SYNC whose own directory update did not run or failed
++ * (vm->pdes_after_work), the update waits for the VM's command submissions.
++ * Not a page-fault handler's (@immediate): it would wait for the work that
++ * faulted.
++ *
++ * Returns:
++ * 0 for success, error for failure.
++ */
++int amdgpu_vm_update_pdes(struct amdgpu_device *adev,
++			  struct amdgpu_vm *vm, bool immediate)
++{
++	if (vm->pdes_after_work && !immediate)
++		return amdgpu_vm_update_pdes_after_work(adev, vm);
++	return amdgpu_vm_update_pdes_sync(adev, vm, immediate, NULL, false);
++}
++
++/**
+  * amdgpu_vm_tlb_seq_cb - make sure to increment tlb sequence
+  * @fence: unused
+  * @cb: the callback structure
+@@ -1278,19 +1370,21 @@
+ }
+ 
+ /**
+- * amdgpu_vm_bo_update - update all BO mappings in the vm page table
++ * amdgpu_vm_bo_update_flush - update all BO mappings in the vm page table
+  *
+  * @adev: amdgpu_device pointer
+  * @bo_va: requested BO and VM object
+  * @clear: if true clear the entries
++ * @flush: if true flush the TLB once the entries are written, as a clear does
+  *
+  * Fill in the page table entries for @bo_va.
+  *
+  * Returns:
+  * 0 for success, -EINVAL for failure.
+  */
+-int amdgpu_vm_bo_update(struct amdgpu_device *adev, struct amdgpu_bo_va *bo_va,
+-			bool clear)
++static int amdgpu_vm_bo_update_flush(struct amdgpu_device *adev,
++				     struct amdgpu_bo_va *bo_va,
++				     bool clear, bool flush)
+ {
+ 	struct amdgpu_bo *bo = bo_va->base.bo;
+ 	struct amdgpu_vm *vm = bo_va->base.vm;
+@@ -1299,7 +1393,7 @@
+ 	dma_addr_t *pages_addr = NULL;
+ 	struct ttm_resource *mem;
+ 	struct amdgpu_sync sync;
+-	bool flush_tlb = clear;
++	bool flush_tlb = clear || flush;
+ 	uint64_t vram_base;
+ 	uint64_t flags;
+ 	bool uncached;
+@@ -1442,6 +1536,47 @@
+ }
+ 
+ /**
++ * amdgpu_vm_bo_update - update all BO mappings in the vm page table
++ *
++ * @adev: amdgpu_device pointer
++ * @bo_va: requested BO and VM object
++ * @clear: if true clear the entries
++ *
++ * Fill in the page table entries for @bo_va.
++ *
++ * Returns:
++ * 0 for success, -EINVAL for failure.
++ */
++int amdgpu_vm_bo_update(struct amdgpu_device *adev, struct amdgpu_bo_va *bo_va,
++			bool clear)
++{
++	return amdgpu_vm_bo_update_flush(adev, bo_va, clear, false);
++}
++
++/**
++ * amdgpu_vm_bo_update_overwrite - write BO mappings over live entries
++ *
++ * @adev: amdgpu_device pointer
++ * @bo_va: requested BO and VM object
++ *
++ * Fill in the page table entries for @bo_va, over the entries of mappings a
++ * replace with AMDGPU_VM_EXPLICIT_SYNC freed and never cleared. The TLB is
++ * flushed once they are written, as for a clear (amdgpu_vm_clear_freed()):
++ * vm->tlb_seq moves when the update's fence signals. A directory change in the
++ * same replace flushes again once it is written
++ * (amdgpu_vm_update_pdes_after_work()): with both, no later submission keeps a
++ * translation to the old memory.
++ *
++ * Returns:
++ * 0 for success, -EINVAL for failure.
++ */
++int amdgpu_vm_bo_update_overwrite(struct amdgpu_device *adev,
++				  struct amdgpu_bo_va *bo_va)
++{
++	return amdgpu_vm_bo_update_flush(adev, bo_va, false, true);
++}
++
++/**
+  * amdgpu_vm_update_prt_state - update the global PRT state
+  *
+  * @adev: amdgpu_device pointer
+@@ -1546,6 +1681,31 @@
+ }
+ 
+ /**
++ * amdgpu_vm_free_overwritten - free mappings whose range a new mapping took
++ *
++ * @adev: amdgpu_device pointer
++ * @vm: requested vm
++ * @mappings: freed mappings, off vm->freed, each inside a live mapping
++ * @fence: the update that writes the live mapping's entries over them
++ *
++ * Their page-table entries are never cleared: the live mapping's update
++ * overwrites them, so work still running there sees the old mapping or the
++ * new one, never a hole (AMDGPU_VM_EXPLICIT_SYNC).
++ */
++void amdgpu_vm_free_overwritten(struct amdgpu_device *adev,
++				struct amdgpu_vm *vm,
++				struct list_head *mappings,
++				struct dma_fence *fence)
++{
++	struct amdgpu_bo_va_mapping *mapping, *next;
++
++	list_for_each_entry_safe(mapping, next, mappings, list) {
++		list_del(&mapping->list);
++		amdgpu_vm_free_mapping(adev, vm, mapping, fence);
++	}
++}
++
++/**
+  * amdgpu_vm_prt_fini - finish all prt mappings
+  *
+  * @adev: amdgpu_device pointer
+@@ -2625,6 +2785,7 @@
+ 	ttm_lru_bulk_move_init(&vm->lru_bulk_move);
+ 
+ 	vm->is_compute_context = false;
++	vm->pdes_after_work = false;
+ 	vm->need_tlb_fence = amdgpu_userq_enabled(&adev->ddev);
+ 
+ 	vm->use_cpu_for_update = !!(adev->vm_manager.vm_update_mode &
+diff -ru a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h c/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+--- a/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
++++ c/drivers/gpu/drm/amd/amdgpu/amdgpu_vm.h
+@@ -397,6 +397,13 @@
+ 	struct amdgpu_vm_bo_base     root;
+ 	struct dma_fence	*last_update;
+ 
++	/*
++	 * The next directory update waits for the VM's command submissions:
++	 * set by a replace with AMDGPU_VM_EXPLICIT_SYNC, cleared once a
++	 * directory update succeeded. Protected by the root PD's reservation.
++	 */
++	bool			pdes_after_work;
++
+ 	/* Scheduler entities for page table updates */
+ 	struct drm_sched_entity	immediate;
+ 	struct drm_sched_entity	delayed;
+@@ -519,6 +526,17 @@
+ int amdgpu_vm_clear_freed(struct amdgpu_device *adev,
+ 			  struct amdgpu_vm *vm,
+ 			  struct dma_fence **fence);
++void amdgpu_vm_free_overwritten(struct amdgpu_device *adev,
++				struct amdgpu_vm *vm,
++				struct list_head *mappings,
++				struct dma_fence *fence);
++/* In uapi amdgpu_drm.h; repeated for a build of this module against unpatched headers. */
++#ifndef AMDGPU_VM_EXPLICIT_SYNC
++#define AMDGPU_VM_EXPLICIT_SYNC		(1 << 12)
++#elif AMDGPU_VM_EXPLICIT_SYNC != (1 << 12)
++#error "AMDGPU_VM_EXPLICIT_SYNC is bit 12 since v4"
++#endif
++
+ int amdgpu_vm_handle_moved(struct amdgpu_device *adev,
+ 			   struct amdgpu_vm *vm,
+ 			   struct ww_acquire_ctx *ticket);
+@@ -538,6 +556,8 @@
+ int amdgpu_vm_bo_update(struct amdgpu_device *adev,
+ 			struct amdgpu_bo_va *bo_va,
+ 			bool clear);
++int amdgpu_vm_bo_update_overwrite(struct amdgpu_device *adev,
++				  struct amdgpu_bo_va *bo_va);
+ bool amdgpu_vm_evictable(struct amdgpu_bo *bo);
+ void amdgpu_vm_bo_invalidate(struct amdgpu_bo *bo, bool evicted);
+ void amdgpu_vm_update_stats(struct amdgpu_vm_bo_base *base,
+diff -ru a/include/uapi/drm/amdgpu_drm.h c/include/uapi/drm/amdgpu_drm.h
+--- a/include/uapi/drm/amdgpu_drm.h
++++ c/include/uapi/drm/amdgpu_drm.h
+@@ -902,6 +902,16 @@
+ #define AMDGPU_VM_MTYPE_RW		(5 << 5)
+ /* don't allocate MALL */
+ #define AMDGPU_VM_PAGE_NOALLOC		(1 << 9)
++/*
++ * Replace only, and not with AMDGPU_VM_DELAY_UPDATE: the page-table update
++ * doesn't wait for the VM's command submissions. Work already submitted sees
++ * the old mapping or the new one over the replaced range until it ends,
++ * never anything else; work submitted later sees the new mapping. A
++ * replace with a BO that is not in VRAM or GTT, or with a userptr BO, waits
++ * as without the flag. Bits 10 and 11 were earlier versions of this patch,
++ * whose semantics differ: they stay unused.
++ */
++#define AMDGPU_VM_EXPLICIT_SYNC		(1 << 12)
+ 
+ struct drm_amdgpu_gem_va {
+ 	/** GEM object handle */

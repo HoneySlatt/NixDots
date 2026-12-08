@@ -3,7 +3,7 @@
 let
   packageUpdater = pkgs.writeShellApplication {
     name = "personal-package-update";
-    runtimeInputs = with pkgs; [ curl nix nix-prefetch-git python3 ];
+    runtimeInputs = with pkgs; [ curl nix python3 ];
     text = ''
       exec python3 "$HOME/NixOS/pkgs/update.py" "$@"
     '';
@@ -13,7 +13,6 @@ let
     rqbit-desktop = "rqbit-desktop";
     kimi = "kimi-code";
     zcode = "zcode";
-    kytyps5 = "kytyps5";
   };
 in
 {

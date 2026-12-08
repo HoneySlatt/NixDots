@@ -34,9 +34,11 @@ dbus-daemon --config-file="$root/session-bus.conf" --fork
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus"
 
 case "$AGENT_HEADLESS_COMPOSITOR" in
-    weston)
-        weston --backend=headless --renderer=pixman --width=3840 --height=2160 \
-            --socket=wayland-1 --idle-time=0 --no-config >"$root/compositor.log" 2>&1 &
+    yuna)
+        draw=()
+        [ "$AGENT_HEADLESS_GPU" = false ] || draw=(--gpu)
+        yuna --headless --agent-seat "${draw[@]}" --output "$AGENT_HEADLESS_OUTPUT" \
+            >"$root/compositor.log" 2>&1 &
         ;;
     sway)
         printf 'output HEADLESS-1 resolution 3840x2160\n' >"$root/sway.conf"
@@ -65,7 +67,7 @@ if [ "$AGENT_HEADLESS_COMPOSITOR" = sway ]; then
         [ -S "$s" ] && export SWAYSOCK=$s
     done
 fi
-unset AGENT_HEADLESS_COMPOSITOR
+unset AGENT_HEADLESS_COMPOSITOR AGENT_HEADLESS_GPU AGENT_HEADLESS_OUTPUT
 
 if [ "$AGENT_HEADLESS_NET" = true ]; then
     unset AGENT_HEADLESS_NET
