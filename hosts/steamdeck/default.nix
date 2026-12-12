@@ -32,6 +32,9 @@
 
   programs.gamemode.enable = true;
 
+  # Run prebuilt binaries that expect a usual Linux (pip wheels, npm's downloaded tools)
+  programs.nix-ld.enable = true;
+
   services.upower.enable = true;
 
   boot = {
@@ -42,7 +45,6 @@
     };
     kernelParams = [ "quiet" "splash" ];
     consoleLogLevel = 0;
-    initrd.verbose = false;
   };
 
   system.stateVersion = "25.11";

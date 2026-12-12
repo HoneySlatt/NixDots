@@ -1,17 +1,8 @@
 { lib, pkgs, ... }:
 
 let
-  # The native Pluto client (release build), with the libraries its shell
-  # provides; it connects to the pluto-server user service, with the access
-  # token from ~/.config/pluto/token when that file exists
-  pluto = pkgs.writeShellScript "pluto" ''
-    export LD_LIBRARY_PATH=${lib.makeLibraryPath (with pkgs; [ vulkan-loader libGL wayland libxkbcommon libx11 libxcursor libxi libxrandr dbus ])}
-    token="''${XDG_CONFIG_HOME:-$HOME/.config}/pluto/token"
-    if [ -r "$token" ]; then
-      set -- --token-file "$token"
-    fi
-    exec "$HOME/Projects/Pluto/target/release/pluto" --server http://127.0.0.1:3774 "$@"
-  '';
+  # The Pluto client, on the pluto-server user service
+  pluto = import ./pluto-launcher.nix { inherit lib pkgs; port = 3774; };
   magnolia = pkgs.writeShellScript "magnolia" ''
     export LD_LIBRARY_PATH=${lib.makeLibraryPath (with pkgs; [ libGL libxkbcommon wayland systemd dbus libx11 libxcursor libxi libxrandr ])}
     exec "$HOME/Projects/archive/Magnolia-media/target/release/magnolia" "$@"

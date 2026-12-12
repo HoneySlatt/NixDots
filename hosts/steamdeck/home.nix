@@ -1,6 +1,8 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
+  # The Pluto client, on the T3 Code user service (modules/home/programs/t3code-server.nix)
+  pluto = import ../../modules/home/niri/pluto-launcher.nix { inherit lib pkgs; port = 3773; };
   wpctl = args: {
     action.spawn = [ "wpctl" ] ++ args;
     allow-when-locked = true;
@@ -11,6 +13,10 @@ in
     ../../modules/home/base.nix
     ../../modules/home/programs/ghostty.nix
     ../../modules/home/programs/zsh.nix
+    ../../modules/home/programs/git.nix
+    ../../modules/home/programs/agents.nix
+    # The server the Pluto client connects to, while the fork's sources are on the desktop's disk
+    ../../modules/home/programs/t3code-server.nix
     ../../modules/home/zed
   ];
 
@@ -68,6 +74,7 @@ in
 
     binds = {
       "Ctrl+Shift+T".action.spawn = [ "ghostty" "+new-window" ];
+      "Mod+C".action.spawn = "${pluto}";
       "Mod+Q" = {
         action.close-window = { };
         repeat = false;
