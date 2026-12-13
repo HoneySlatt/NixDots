@@ -1,6 +1,6 @@
 ---
 name: project-method
-description: The owner's method for every project, large or small, taken from SlimeEngine where it works best. The rules file (AGENTS.md); the project's memory in its repository (PLAN, ROADMAP with its quality bar, ARCHITECTURE, ADRs, glossary, CHANGELOG); small milestones that can be verified, one per session; one check command that CI runs; budgets measured against the top of the field (quality-bars.md); decisions put to the owner one at a time. Use it when the owner starts a project, wants to explore what is possible before building (a project, a feature, a rewrite), asks to bring one under the method, plans a stage or sets its budgets, and to review, audit, debug, optimise or write documentation.
+description: The owner's method for every project, large or small, taken from SlimeEngine where it works best. The rules file (AGENTS.md); the project's memory in its repository (PLAN, ROADMAP with its quality bar, ARCHITECTURE, ADRs, glossary, CHANGELOG); milestones of half a day or more with an appetite in hours, one per session, chained inside a stage the owner approved; one check command, with a fast tier, that CI runs; budgets measured against the top of the field (quality-bars.md); decisions put to the owner one at a time. Use it when the owner starts a project, wants to explore what is possible before building (a project, a feature, a rewrite), asks to bring one under the method, plans a stage or sets its budgets, and to review, audit, debug, optimise or write documentation.
 ---
 
 # The project method
@@ -40,8 +40,8 @@ Each kind of fact has one home. Other documents link to it, because a fact writt
 | `changelog.d/` | One fragment per change that users see, so that changes made at once never meet in `CHANGELOG.md` |
 | `CONTRIBUTING.md` | The environment and the commands in detail |
 | `flake.nix` | The development shell: the toolchain and every tool the checks and measurements use |
-| `scripts/check.sh` | Every automated check of the definition of done, in one command, benchmarks with budgets included |
-| `.github/workflows/ci.yml` | CI, which runs `scripts/check.sh` unchanged on every push |
+| `scripts/check.sh` | Every automated check of the definition of done, in one command, benchmarks with budgets included; `--fast` runs the fast tier, `--docs` the documents' checks |
+| `.github/workflows/ci.yml` | CI, which runs `scripts/check.sh` unchanged on every push; a push of documents only runs `--docs` alone; a gate job that always runs is the required check |
 
 API contracts live in the code's documentation, not in these files.
 
@@ -77,10 +77,12 @@ seen the ROADMAP, its quality bar and the list of ADRs.
    from `quality-bars.md` for the project's kind, with the figures adapted. Measure the program as it
    is today, so that the budgets start from facts.
 6. **`docs/PLAN.md`**: the current stage, its milestones (goal, delivers, done when, how to test,
-   what is measured), a status table, the known debt.
+   what is measured, appetite), a status table with appetites and hours spent, the open decisions,
+   the known debt.
 7. **`flake.nix`, `scripts/check.sh` and CI**: a development shell with every tool the checks use;
    build, tests, lints with warnings as errors, formatting, the documentation and its links,
-   dependency checks, and the benchmarks that can run there. CI runs the script in that shell.
+   dependency checks, and the benchmarks that can run there; its fast tier. CI runs the script in
+   that shell, with the template's `scope` and `gate` jobs.
 8. **Show the owner**, in French: the ROADMAP and its quality bar, the ADRs, the rules. Commit after
    the owner's go, one logical change per commit.
 
@@ -90,8 +92,23 @@ seen the ROADMAP, its quality bar and the list of ADRs.
   `docs/PLAN.md` and the current milestone. Read `docs/ROADMAP.md` and the ADRs when planning, or
   when the task touches a decision; never decide again what an ADR decided.
 - **Scope**: the current milestone, or what the owner asks; a request that changes the plan is
-  written into `docs/PLAN.md`. A milestone that grows is split, with the owner's agreement. Nothing
-  is built because the roadmap mentions it.
+  written into `docs/PLAN.md`. Nothing is built because the roadmap mentions it.
+- **A milestone** is at least half a day of an agent's work. It states its appetite in hours in the
+  PLAN's status table, beside the hours spent. At the appetite the session stops and reports; the
+  owner cuts scope (a split is a cut) or extends. A cut is a line in the PLAN, not an ADR.
+- **The cadence** is in the global rules, section 3: the owner's go covers a stage; one milestone
+  per session, the next launched in a fresh one where the tool allows; an owner's decision queued,
+  never waited for. The chain stops at an appetite passed, a red CI it cannot fix, a usage window
+  near its limit, the stage's end, or a decision of the owner's that every milestone left waits on.
+  A fresh session reads the repository again: a long conversation is compressed again and again,
+  loses detail, and carries a large context at every turn.
+- **A milestone's chain**: prepare; build under the fast tier; commit locally; then the full check
+  and the closing review start together; one round of fixes; one push; CI in the background
+  (global rules, section 7).
+- **Checks have two tiers.** While building, `scripts/check.sh --fast`: the crates the change
+  touches and those that depend on them. It cannot see a shader, an asset or a build input that a
+  crate reads from another crate's folder. The full `scripts/check.sh` runs once before the push,
+  and in CI.
 - **When a stage ends**, a stage audit (`audits.md`) examines the whole project, and the stage moves
   from `docs/PLAN.md` to `docs/history.md` in a few lines, so that the PLAN stays short. A release
   audit comes before each release.
@@ -112,12 +129,18 @@ seen the ROADMAP, its quality bar and the list of ADRs.
   cons in plain terms, a recommendation for the long term. Implementation choices are the agent's,
   stated in the report.
 - **Stop and ask** before a decision no ADR covers, a new dependency, a request against the ROADMAP
-  or an ADR, a plan that turns out wrong, or deleting or rewriting much of the code.
-- **Before reporting a milestone done**, a reviewing agent with fresh eyes, on the strongest model
-  available, checks it against `AGENTS.md`, the ADRs and the quality bar.
-- **Report**, in the owner's language: what was done; the choices, why, and the alternatives rejected; what to read
-  first; the figures measured; shortcuts and debt; then "Prochaine étape … sur ton feu vert".
-- **A red CI comes first**: a check that fails on the main branch is fixed before any new work.
+  or an ADR, a plan that turns out wrong, or deleting or rewriting much of the code. The question
+  goes to the PLAN's *Open decisions*, the milestone waits on it, and the session takes one that
+  does not. Once taken, the decision is recorded (ADR, ROADMAP, PLAN).
+- **Before reporting a milestone done**, the closing review (`reviewer-closing`, `delegate` skill),
+  started beside the full check, checks it with fresh eyes against `AGENTS.md`, the ADRs and the
+  quality bar.
+- **Report**, in the owner's language: what was done; the choices, why, and the alternatives
+  rejected; what to read first; the figures measured; the hours against the appetite; shortcuts and
+  debt; the state of CI. While the chain goes on, it ends on the next milestone, launched or named;
+  when the chain stops, on "Prochaine étape … sur ton feu vert".
+- **A red CI comes first**: a session reads CI's state on the main branch first, and a check that
+  fails there is fixed before any new work.
 - **Debt is paid** at four moments (`audits.md`, *Debt*): at once when it breaks the bar; by the
   milestone that touches its code; at each stage's audit, the whole list triaged; before a
   release, in a milestone of its own when the audit finds much.
@@ -125,9 +148,6 @@ seen the ROADMAP, its quality bar and the list of ADRs.
   what was tried and what comes next, and keeps its unfinished work on a branch.
 - **At each stage's end**, the dependencies and `flake.lock` are updated, each in its own commit,
   and CI also runs every week, so that a dormant project still learns of new advisories.
-- **Prefer one milestone per session.** The next one starts in a new session, which reads the
-  repository again: a long conversation is compressed again and again, loses detail, and carries a
-  large context at every turn. If the owner says to continue, continue.
 - **Delegate broad searches** to subagents, on a lighter model where the tool allows it; keep their
   conclusions. Do targeted lookups yourself.
 

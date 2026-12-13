@@ -35,14 +35,19 @@ program on a test profile that never touches the owner's data. Their detail live
 CONTRIBUTING.md. -->
 
 ```sh
-scripts/check.sh    # every check of the definition of done; what CI runs
+scripts/check.sh                   # every check of the definition of done; what CI runs
+scripts/check.sh --fast [crate…]   # while building: the crates changed (or named), their dependents
+scripts/check.sh --docs            # the documents' checks alone
 ```
+
+The fast tier cannot see a shader, an asset or a build input that a crate reads from another
+crate's folder: the full `scripts/check.sh` runs once before the push.
 
 <!-- FILL: what an agent never does on its own here (real accounts, payments, the user's files). -->
 
 ## Definition of done
 
-- `scripts/check.sh` passes.
+- The full `scripts/check.sh` passes.
 - The program was run and behaved as expected.
 - New behaviour is tested where a test is practical.
 - The budgets the milestone touches are measured and met; the figures go to
@@ -105,28 +110,38 @@ whatever a newcomer could break without knowing. -->
 ## Commits
 
 - One logical change per commit, in English, its subject in the imperative.
-- Never commit code that fails the checks. A check that fails on the main branch is fixed before
-  any new work.
+- Never commit code that fails the fast tier; never push code that fails the full check.
+- One push per milestone. A check that fails on the main branch is fixed before any new work.
 
 ## When to stop and ask
 
 Before a decision no ADR covers, a new dependency, a request against the roadmap or an ADR, a plan
 that turns out wrong, or deleting or rewriting a large part of the code. Give the options, their
-trade-offs in plain terms and a recommendation for the long term, one decision at a time.
+trade-offs in plain terms and a recommendation for the long term, one decision at a time. Queue it
+in the *Open decisions* of `docs/PLAN.md`, mark the milestone as waiting on it, and take the next
+milestone that does not depend on it.
 
 ## Reporting
 
 A stage ends with a stage audit, and a release is preceded by a release audit; their findings go to
 `docs/audits/`. Ideas outside the current work go to the *Ideas* of `docs/PLAN.md`.
 
-At the end of each milestone, after a reviewing agent on the strongest model has checked it against
-this file, the ADRs and the quality bar, report: what was done; the choices, why, and the
-alternatives rejected; what to read first; the figures measured; shortcuts and debt; the next step,
-on the owner's go. The next milestone starts in a new session, unless the owner says to continue.
+A milestone's chain: build under the fast tier, commit locally; then the full check and the
+closing review (`reviewer-closing`, `delegate` skill) start together, the review against this
+file, the ADRs and the quality bar; one round of fixes; one push; CI waited for in the background.
+
+At the end of each milestone, report: what was done; the choices, why, and the alternatives
+rejected; what to read first; the figures measured; the hours against the appetite; shortcuts and
+debt; the state of CI. Inside a stage the owner approved, the next milestone follows without a go:
+the closing session launches it in a fresh session where the tool allows, or names it, unless the
+owner says to continue here. The chain stops at an appetite passed, a red CI it cannot fix, a usage
+window near its limit, the stage's end, or a decision of the owner's that every milestone left
+waits on; the next step then waits for the owner's go.
 
 ## Working with several agents
 
-- One milestone per agent, as `docs/PLAN.md` assigns it.
+- One milestone per agent and per session, as `docs/PLAN.md` assigns it, each in its own worktree.
+- A session first reads the state of CI on the main branch.
 - Shared files (`docs/PLAN.md`, `docs/ARCHITECTURE.md`, the build manifests): one agent at a time.
 - Commit your files by their paths, never with `git add -A`.
 - Delegate broad searches to subagents; keep their conclusions, not the files they read.

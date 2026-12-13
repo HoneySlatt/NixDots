@@ -21,9 +21,11 @@ the lead's review. The plan and its figures:
 - `web-research`: reads the web, with every source saved.
 - `checker`: reads a delegated task's diff with fresh eyes, given the brief, the diff and the
   proofs.
-- `reviewer-closing`: the review that closes a milestone, blind to who wrote the code.
+- `reviewer-closing`: the review that closes a milestone, blind to who wrote the code. It starts
+  with the full check, once the milestone is committed locally, not after the check.
 - `reviewer-second`: an optional extra review; its findings count only with a failing test.
-- `challenger`: attacks a design or a recommendation.
+- `challenger`: attacks a design or a recommendation. It runs only where `design.md` asks (a new
+  project, a stage, a large feature, a rewrite), never for an ordinary milestone.
 
 ## The table
 
@@ -170,13 +172,13 @@ For the agent that receives a brief:
 - Quote code and documents as `path:line` followed by the exact text.
 - A claim that something is absent ("nothing else uses it") comes with the search commands you ran.
 - Stay in scope. If the brief is wrong or the task needs more, stop and say so in the report.
-- Write the report to `.delegation/<task-id>/report.md`, then give the same text as your one final
-  message: what changed, by path; each command run with its exit code and its proof file; the
-  figures asked for; doubts, and what was not verified and why.
+- Your one final message is the report: what changed, by path; each command run with its exit
+  code and its proof file; the figures asked for; doubts, and what was not verified and why. Do not
+  write `report.md`: the lead saves it (Claude Code refuses a subagent's write there).
 
 ## Checking a result
 
-1. Read `.delegation/<task-id>/report.md` and the proof files it cites.
+1. Save the final message as `.delegation/<task-id>/report.md`, then read the proof files it cites.
 2. Run `bash <skill>/guard.sh <base> --protect <each test the brief froze>
    --doc <each document that must change>`, plus `--allow <regex>` for what the brief allowed (for
    example `'\.unwrap\(\)'` in test code). It must pass.

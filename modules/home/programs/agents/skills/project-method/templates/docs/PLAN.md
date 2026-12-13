@@ -3,7 +3,9 @@
 This file says what is being worked on now: the milestones of the current stage, their status, how
 each one is checked, and the known debt. Direction beyond this stage is in
 [`ROADMAP.md`](ROADMAP.md); decisions are in [`adr/`](adr/README.md). A *stage* is a step of the
-roadmap; a *milestone* is a small, verifiable step of a stage.
+roadmap; a *milestone* is a verifiable step of a stage, at least half a day of an agent's work.
+Each states its appetite in hours: at the appetite the session stops and reports, and the owner cuts
+scope or extends. A cut is a line under the milestone, not an ADR.
 
 Every milestone ends with the definition of done in [`AGENTS.md`](../AGENTS.md#definition-of-done).
 
@@ -14,9 +16,11 @@ next. -->
 
 ## Status
 
-| Milestone | Goal | Status |
-|---|---|---|
-| [M1.1](#m11--title) | <!-- one sentence, the user's point of view --> | Planned |
+| Milestone | Goal | Appetite (h) | Spent (h) | Status |
+|---|---|---|---|---|
+| [M1.1](#m11--title) | <!-- one sentence, the user's point of view --> | 4 | 0 | Planned |
+
+<!-- Status: Planned, In progress, Waiting on D1 (an open decision), Done. -->
 
 ## Stage 1 — <!-- title -->
 
@@ -32,6 +36,15 @@ next. -->
 - **Measured.** <!-- the budgets of the quality bar this milestone touches, and their figures once
   measured -->
 - **By hand.** <!-- what the owner checks themselves, if anything -->
+- **Cuts.** <!-- one dated line per cut of scope or extension of the appetite, and why -->
+
+## Open decisions
+
+<!-- The decisions a milestone of this stage waits on now; questions of direction for later stages
+stay in the ROADMAP's open decisions. One entry per decision queued for the owner: D1, D2… Each:
+the question, the options with their pros and cons in plain terms, a recommendation, and the
+milestones waiting on it. Once taken, it is recorded (ADR, ROADMAP, this PLAN) and its entry
+removed. -->
 
 ## Ideas
 
