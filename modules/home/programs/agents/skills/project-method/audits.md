@@ -7,7 +7,7 @@ is done, and how debugging, edge cases, optimisation and improvements are handle
 
 | Audit | When | Depth |
 |---|---|---|
-| Review | Closes each milestone, by `reviewer-closing` (`delegate` skill), started beside the full check | The milestone's changes, against `AGENTS.md`, the ADRs and the quality bar |
+| Review | Closes each milestone | The milestone's changes, against `AGENTS.md`, the ADRs and the quality bar |
 | Stage audit | Closes each stage | The whole project, every dimension below |
 | Release audit | Before each release | The stage audit, plus the release's checklist: changelog, version, signed and reproducible packages, debug symbols kept, the update from the previous release tested, a run on each platform. A patch release needs only the review and the checklist |
 | On demand | When the owner asks, or when a measure or a bug suggests drift | The dimensions asked for |
@@ -44,7 +44,7 @@ Each audit names the dimensions it covers. A stage audit covers them all.
 1. **Scope.** Write down the audit's dimensions, the code it covers and the commit it starts from.
 2. **Independent reviewers.** One subagent per dimension that applies, each with fresh eyes, given
    the code and the bar, never the expected conclusions; a small project groups the dimensions.
-   Judgment calls go to the `reviewer-closing` role of the `delegate` skill.
+   Judgment calls use the strongest model available.
 3. **Verify every finding** before it counts: a test that fails, a measurement, or the exact line
    with the reasoning. Unverified findings are dropped or marked as doubts.
 4. **Rank** by severity: data loss, crash or security first; then wrong behaviour; then a missed
@@ -60,8 +60,7 @@ Debt is noted when it is made: each shortcut that cannot be avoided, with its re
 milestone that follows it. It is paid at four moments, never on the side of another task.
 
 1. **At once, what breaks the bar**: a budget missed, a wrong or unsafe behaviour, data at risk.
-   The current milestone or the next pays it; it stays debt only by the owner's decision. A flaky
-   test or CI job comes first among the debts: it slows every push.
+   The current milestone or the next pays it; it stays debt only by the owner's decision.
 2. **When a milestone touches its code**: the milestone that follows an item pays it, or says in
    its report why it puts it off and which milestone follows it now. The code is open and its
    tests run: it costs least then.

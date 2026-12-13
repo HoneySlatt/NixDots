@@ -69,18 +69,8 @@ others), in every project. Each tool reads this one file where it looks for its 
   milestone. Read `docs/ROADMAP.md` and the ADRs when planning, or when the task touches a decision.
 - Work on the current milestone, or on what the owner asks. A request that changes the plan is
   written into `docs/PLAN.md`.
-- The owner's go covers a stage: its milestones follow one another without a go for each. The chain
-  stops, and the session reports, at an appetite passed, a red CI it cannot fix, a usage window
-  near its limit, the stage's end, or a decision of the owner's (of direction, or a case of stop
-  and ask) that every milestone left waits on.
-- One milestone per session. Once it is pushed, the closing session reads its provider's usage
-  windows and launches the next milestone in a fresh session where the tool allows (Pluto: a new
-  thread, in its own worktree); where it cannot, it names the next milestone in its report. If the
-  owner says to continue in the same session, continue.
-- A session first reads the state of CI on the main branch: a red run comes before new work.
-- A decision of the owner's, put as section 2 says, is queued in the PLAN's *Open decisions* until
-  Pluto has a decisions thread. The PLAN marks the milestone as waiting on it; the session takes the
-  next milestone that does not depend on it.
+- Prefer one milestone per session: the next one starts in a new session, which reads the repository
+  again. If the owner says to continue, continue.
 - A review closes each milestone, an audit closes each stage and comes before each release, and the
   owner may ask for one at any time (`audits.md`).
 - An idea outside the current work is written down, in the PLAN or as an issue, not done on the side.
@@ -230,10 +220,8 @@ The owner's history is public: it carries no AI attribution and no personal data
 - `CLAUDE.md` and each tool's own folder (`.claude/`, `.codex/`, `.grok/`, `.vibe/`, …) stay local,
   listed in `.git/info/exclude`. A project's own `AGENTS.md` is tracked.
 - In the owner's own repositories, commit, push and open issues whenever the work needs it, without
-  asking: one logical change per commit, once the project's checks pass (in a milestone, its fast
-  tier). Push once per milestone, or once per task outside the method, after the full check passes.
-  Wait for CI with one background command, never a loop. Fix a red run yourself. Report the work
-  done only when CI is green, or say that it still runs.
+  asking: one logical change per commit, once the project's checks pass. After a push, follow its CI
+  to the end: report the work done only when CI is green, or say that it still runs.
 - Never discard changes you did not make: no `reset --hard`, `checkout --`, `clean` or `stash`
   over another session's work. Work beside another session goes in its own worktree.
 - Add files by their paths, never `git add -A`. Push a branch, never `--all` or `--mirror`: tools

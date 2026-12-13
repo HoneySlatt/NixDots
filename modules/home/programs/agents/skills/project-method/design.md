@@ -21,10 +21,9 @@ written only for a prototype that answers a question (step 5).
    its risks, what it rules out later, how it meets the quality bar on the high tier and on the
    lowest machine supported. Compare realistic change and failure scenarios as described below.
    Figures where they exist, each marked measured or estimated.
-4. **Challenge.** A fresh `challenger` (the `delegate` skill's role) attacks the recommendation:
+4. **Challenge.** A fresh subagent, on the strongest model available, attacks the recommendation:
    what the best team in the field would do differently, what breaks at ten times the size, on the
-   lowest machine, in five years. The recommendation survives, or changes. The challenger runs here
-   only, for a new project, a stage, a large feature or a rewrite; never for an ordinary milestone.
+   lowest machine, in five years. The recommendation survives, or changes.
 5. **Prototype**, only when a choice turns on a figure nobody knows: the smallest program that
    answers it, on a branch or in a worktree, measured, then thrown away; its figures are kept.
 6. **Put to the owner**, in French, one decision at a time: the options, their pros and cons in
@@ -33,8 +32,7 @@ written only for a prototype that answers a question (step 5).
    for the bar, say why, once, with facts; then follow the owner's choice.
 7. **Record.** Each decision in an ADR, with the options rejected and why. The stages and the
    quality bar in `docs/ROADMAP.md`; the questions still open in its open decisions; the milestones
-   in `docs/PLAN.md`, each half a day of work or more, with its appetite in hours. A design session
-   that stops half-way writes in the PLAN where it stands.
+   in `docs/PLAN.md`. A design session that stops half-way writes in the PLAN where it stands.
 
 ## Architecture scenarios
 
