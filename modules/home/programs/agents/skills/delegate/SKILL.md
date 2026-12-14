@@ -128,7 +128,12 @@ Keep for the lead, or for the `author-hard` and reviewer rows:
    Each task, and each correction round, gets its own id: letters, digits, `.`, `_`, `-`.
 2. Write 1–3 hidden checks that the delegate never sees: a test, a command, or a list of the rules
    a document must keep. Keep them in `~/.local/state/agents/hidden/<repository's folder
-   name>/<task-id>/`, never in the brief, the project or `.delegation/`.
+   name>/<task-id>/`, never in the brief, the project or `.delegation/`. For a task that changes
+   code, one of them is a behaviour test: a test in a file of its own that fails by assertion at
+   the brief's base and passes on the integrated result, both checked before the task closes. For
+   a task that reads a repository, one of them is the exact answers the brief asks for (paths,
+   lines, names) at the brief's base. Either becomes a task of Pluto's bench, with the brief's
+   role as its kind (Pluto's ADR-0077).
 3. Launch with the brief's text. A task that edits files runs in its own worktree, which must
    start from the brief's base commit: commit first. Pluto's `isolation: "worktree"` starts from
    the last local commit, in the thread's own project. A Claude Code subagent's `isolation:

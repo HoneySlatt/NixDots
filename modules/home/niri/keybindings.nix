@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # The Pluto client, on the pluto-server user service
@@ -46,6 +46,8 @@ let
   );
 in
 {
+  xdg.desktopEntries.pluto = import ./pluto-desktop-entry.nix { inherit config; launcher = pluto; };
+
   programs.niri.settings.binds = workspaceBinds // {
     # ── App launchers ────────────────────────────────────────────────────
     "Ctrl+Shift+T".action.spawn = [

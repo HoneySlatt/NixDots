@@ -36,6 +36,11 @@ in
     gtk4.theme = null;
   };
 
+  xdg.desktopEntries.pluto = import ../../modules/home/niri/pluto-desktop-entry.nix {
+    inherit config;
+    launcher = pluto;
+  };
+
   xdg.configFile."quickshell".source =
     config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/NixOS/modules/home/quickshell/config";
 
