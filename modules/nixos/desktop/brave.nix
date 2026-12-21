@@ -1,17 +1,8 @@
-{ inputs, ... }:
-
 # Brave Origin reads Chromium policies from /etc/brave/policies
 let
   block = 2;
 in
 {
-  # Import only the package. NixOS already declares the Brave module options.
-  nixpkgs.overlays = [
-    (final: _: {
-      inherit (inputs.brave-browser.packages.${final.stdenv.hostPlatform.system}) brave-origin;
-    })
-  ];
-
   programs.chromium = {
     enable = true;
 

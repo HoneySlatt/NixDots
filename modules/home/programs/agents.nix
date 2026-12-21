@@ -43,9 +43,23 @@ in
     ".vibe/AGENTS.md".source = rules;
     # Kimi Code
     ".agents/AGENTS.md".source = rules;
+    # Antigravity (agy CLI and IDE)
+    ".gemini/config/AGENTS.md".source = rules;
   }
   # Claude Code's skills
-  // skillsIn ".claude/skills";
+  // skillsIn ".claude/skills"
+  # Antigravity's skills (CLI, IDE, and symlinked into Pluto's isolated Antigravity profile)
+  // skillsIn ".gemini/config/skills";
+
+  # Pluto isolates each Antigravity instance's GEMINI_HOME under ~/.pluto and links only the skill
+  # directories back to ~/.gemini, so link the global rules into each existing Pluto profile too.
+  home.activation.antigravityPlutoRules = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    for profile in "$HOME/.pluto/userdata/providers/antigravity"/*; do
+      [ -d "$profile" ] || continue
+      run mkdir -p "$profile/config"
+      run ln -sfn "${rules}" "$profile/config/AGENTS.md"
+    done
+  '';
 
   # The skills that Codex, Grok, Kimi and Mistral Vibe share, copied rather than linked: Codex skips a
   # skill whose files are symbolic links.

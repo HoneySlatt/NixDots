@@ -58,7 +58,7 @@
       name = lib.fixedWidthNumber 2 ws;
       value = {
         name = toString ws;
-        open-on-output = if lib.mod ws 2 == 0 then "DP-3" else "DP-2";
+        open-on-output = if lib.mod ws 2 == 0 then "DP-1" else "DP-2";
       };
     }) (lib.range 1 10));
 

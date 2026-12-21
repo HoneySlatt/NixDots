@@ -8,11 +8,11 @@
 
 stdenv.mkDerivation rec {
   pname = "nym-vpnd";
-  version = "2026.16.0";
+  version = "2026.18.0";
 
   src = fetchurl {
     url = "https://github.com/nymtech/nym-vpn-client/releases/download/nym-vpn-v${version}/nym-vpn-core-v${version}_linux_x86_64.tar.gz";
-    hash = "sha256-nPbCiOW33S1kN9PD0qlTyqMg2oqcYG00pKuOz5bWx84=";
+    hash = "sha256-nbTQsgzywq2B6acnIAaq5005lMCqC3EfMBDqymq8/FY=";
   };
 
   nativeBuildInputs = [ autoPatchelfHook ];

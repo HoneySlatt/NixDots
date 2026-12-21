@@ -13,7 +13,7 @@
       scale = 1.5;
       variable-refresh-rate = true;
     };
-    "DP-3" = {
+    "DP-1" = {
       mode = {
         width = 1920;
         height = 1080;

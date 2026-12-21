@@ -14,7 +14,14 @@
       })
       rose-pine
       gruvbox-nvim
-      nightfox-nvim
+      # Nightfox's Vim compatibility module overwrites Neovim 0.13's vim.log.new
+      # when loaded directly by the module check. Keep Neovim's native API.
+      (nightfox-nvim.overrideAttrs (old: {
+        postPatch = (old.postPatch or "") + ''
+          substituteInPlace lua/nightfox/lib/vim/init.lua \
+            --replace-fail 'vim.log = {' 'vim.log = vim.log or {'
+        '';
+      }))
       everforest
     ];
 

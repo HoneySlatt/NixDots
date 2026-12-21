@@ -8,7 +8,6 @@ in
   kimi-code = final.callPackage ./kimi-code { };
   nuvio = final.callPackage ./nuvio { };
   nym-vpnd = final.callPackage ./nym-vpnd { };
-  rootapp = final.callPackage ./rootapp { };
   rqbit-desktop = final.callPackage ./rqbit-desktop { };
   zcode = final.callPackage ./zcode { };
   pluto-server = final.callPackage "${inputs.pluto-server}/nix/package.nix" {

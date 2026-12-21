@@ -15,11 +15,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "kimi-code";
-  version = "2.8.0";
+  version = "2.10.2";
 
   src = fetchurl {
     url = "https://code.kimi.ai/kimi-code/binaries/${version}/kimi-code-linux-x64.zst";
-    hash = "sha256-FM6n9RbbgnupNMIy0N7S8reAe7Cupp0nM3jkgeYTjJk=";
+    hash = "sha256-1Y/NgjMP7VYnARqZZ21OlLSkVTDzeWg+8KAMX09jQYU=";
   };
 
   nativeBuildInputs = [ patchelf makeWrapper zstd ];

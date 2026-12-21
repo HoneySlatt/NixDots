@@ -10,9 +10,7 @@
 
     # Communication
     discord
-    fluxer-canary-bin
     element-desktop
-    rootapp
     signal-desktop
     tutanota-desktop
 
@@ -21,11 +19,13 @@
     opencode
     goose-cli
     kimi-code
+    antigravity-cli
     deepseek-harness
     grok-build
     qwen-code
     claude-code
     mistral-vibe
+    antigravity-hub
     goose-desktop
     claude-desktop
     zcode
