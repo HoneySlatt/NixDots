@@ -226,7 +226,8 @@ The owner's history is public: it carries no AI attribution and no personal data
   over another session's work. Work beside another session goes in its own worktree.
 - Add files by their paths, never `git add -A`. Push a branch, never `--all` or `--mirror`: tools
   keep local refs that hold home paths. Never amend a pushed commit: add another.
-- Never commit in `~/NixOS`: prepare the change, the owner commits it.
+- In `~/NixOS` too, commit and push your own changes, by their paths, once the configuration builds:
+  the owner's uncommitted work stays out of them. The owner alone switches to it.
 - Ask before acting on anyone else's repository: an issue, a pull request, a comment.
 - A force-push or a rewrite of history needs the owner's explicit confirmation, a backup first
   (`git bundle create … --all`), `--force-with-lease`, and a check that the result holds no personal
