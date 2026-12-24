@@ -216,11 +216,11 @@
     },
     "nixpkgs_2": {
       "locked": {
-        "lastModified": 1794890597,
-        "narHash": "sha256-lME2lHoDHAaSHP3/okgiVoJ0icVEvsQH8LeU3We7tcc=",
+        "lastModified": 1796840808,
+        "narHash": "sha256-CiN1yJeCXmymj87irCF6TEvUCqZU7dRwN0C91bQ5t/Y=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "04906337b6d53e8bb0eaf0470ae9f070a4d4eb55",
+        "rev": "a349d4b3ce421fa2a68b233bf13609665ebf0884",
         "type": "github"
       },
       "original": {
@@ -308,11 +308,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794995857,
-        "narHash": "sha256-XWidHsxcg0iQuGea4URxcPV3rY+dB595L3Xs2xFrsPo=",
+        "lastModified": 1797093872,
+        "narHash": "sha256-qGbmxE1eJOYSeCiJwKjpc6Szh4Fn/G4E13Gd55hGqew=",
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "rev": "6b05b928a40211beecaaa294e6f719aa2145a2a8",
+        "rev": "4e81a34ecf6f8bb19dd28a404b2682af0ae7f6f3",
         "type": "github"
       },
       "original": {
@@ -434,16 +434,16 @@
         "uwui": "uwui"
       },
       "locked": {
-        "lastModified": 1795639611,
-        "narHash": "sha256-L64gKnZaSPrigC6Hd8bIrHP/IiZoKyQ0+3TGH3beMlY=",
+        "lastModified": 1798072488,
+        "narHash": "sha256-NKwHkuSz13/qGQSff2wZttoEI6tk41JecOyrYme9FRo=",
         "ref": "refs/heads/main",
-        "rev": "d7098961303f262cfd5ef9b75c1702421f43219d",
-        "revCount": 418,
+        "rev": "3a2f3149769aa472578e28426bcd9f98c28ad3c6",
+        "revCount": 508,
         "type": "git",
         "url": "file:///home/honey/Projects/Yuna"
       },
       "original": {
-        "rev": "d7098961303f262cfd5ef9b75c1702421f43219d",
+        "rev": "3a2f3149769aa472578e28426bcd9f98c28ad3c6",
         "type": "git",
         "url": "file:///home/honey/Projects/Yuna"
       }

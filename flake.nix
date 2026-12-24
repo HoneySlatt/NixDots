@@ -34,7 +34,7 @@
     };
     # The owner's compositor: what agent-headless starts (modules/home/programs/agents.nix). Its own
     # nixpkgs, so that it draws with the Mesa its tests use; a newer revision is taken here.
-    yuna.url = "git+file:///home/honey/Projects/Yuna?rev=d7098961303f262cfd5ef9b75c1702421f43219d";
+    yuna.url = "git+file:///home/honey/Projects/Yuna?rev=3a2f3149769aa472578e28426bcd9f98c28ad3c6";
     # Pluto server: local fork of T3 Code (see ~/Projects/pluto-server/PLUTO.md)
     pluto-server = {
       url = "git+file:///home/honey/Projects/pluto-server?ref=pluto";
