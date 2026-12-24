@@ -301,6 +301,8 @@ out=$(mode)
 out=$(mode --output 1280x720@60,1)
 [[ $out == *"width: 1280 px, height: 720 px, refresh: 60.000 Hz"* ]] ||
     { echo "FAIL agent-headless --output: $out"; failures=$((failures + 1)); }
+out=$("$headless" -- yuna msg --json outputs 2>&1)
+[[ $out == *refresh_mhz*240000* ]] || { echo "FAIL yuna msg in agent-headless: $out"; failures=$((failures + 1)); }
 expect "agent-headless refuses an output Yuna does not take" 1 "$headless" --output nonsense -- true
 expect "agent-headless refuses --sway with Yuna's options" 2 "$headless" --sway --output 1280x720@60,1 -- true
 expect "agent-headless passes the command's exit code" 7 "$headless" -- sh -c 'exit 7'

@@ -138,7 +138,9 @@ others), in every project. Each tool reads this one file where it looks for its 
   root; the owner switches to it.
 - The owner checks Windows, and macOS on an Intel Mac with an AMD GPU, in virtual machines that only
   the owner starts. Never start, stop or define one: `macos-gpu` takes the GPU and stops the desktop.
-  Checks there go into a list for the owner.
+- Check macOS and Windows yourself first, on GitHub's hosted machines (the hosted-machines skill);
+  only what they cannot tell (speed, a real driver, sound, how it feels) goes into a list for the
+  owner.
 - Never inject input into the owner's session. Never take screenshots of the desktop.
 - Programs run on test data and test profiles, never on the owner's real data, unless asked.
 
@@ -148,11 +150,20 @@ others), in every project. Each tool reads this one file where it looks for its 
 - Run a program with a window through `agent-headless -- <command>`, or a project's own headless
   script. It gets its own compositor, runtime folder and session bus, throwaway XDG folders, no
   network unless `--net`; all of it stops at the end.
-- The headless compositor is Yuna, the owner's own, in every project, never a headless Sway.
-  `agent-headless` starts it on the owner's screen, 3840x2160 at 240 Hz; `--output MODE` gives
-  another (VRR and HDR too), `--gpu` draws on the card, for a program that hands over its buffers.
-  Only a layer-shell client (a desktop shell) still takes `--sway`, until Yuna offers that protocol.
-  A project whose scripts start Sway themselves moves to Yuna when its headless runs are next needed.
+- The headless compositor is Yuna, the owner's own, in every project, present and future: never a
+  headless Sway, Weston, cage or Xvfb. `agent-headless` starts it on the owner's screen, 3840x2160 at
+  240 Hz; `--output MODE` gives another (VRR and HDR too), `--gpu` draws on the card, for a program
+  that hands over its buffers. Two exceptions: a check that a program works in another compositor its
+  users have, and a protocol that Yuna does not offer yet, such as layer-shell (`--sway`). A project
+  whose scripts start another one moves to Yuna when its headless runs are next needed.
+- In `agent-headless`, `yuna msg windows` lists the windows and `yuna msg wait-window` waits for one,
+  instead of a fixed delay. To drive a program step by step (its accessibility tree, clicks, text,
+  captures, events), use Yuna's MCP server, `yuna mcp`, where your tool has it: it needs no
+  `agent-headless`.
+- Using Yuna serves to improve it. Whatever it lacked, made slow or awkward, or could give to make an
+  agent's work easier or its checks better, goes in the report to the owner, under "Yuna": what you
+  were doing, what you did instead, what would have helped. Look first at Yuna's
+  `docs/client-needs.md` and issues, and say when it is known already.
 - Reach the desktop only through `owner-desktop -- <command>`, where the project allows it, for what
   needs the real compositor or GPU.
 - Never hold back for a game: the owner's activity sets the priority, the game when the owner

@@ -16,7 +16,10 @@ let
   # provider that is down").
   providerCheck = script "provider-check" (with pkgs; [ coreutils curl gnused jq util-linux yq-go ]);
   yuna = inputs.yuna.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  headlessInner = script "agent-headless-inner" (with pkgs; [ coreutils dbus iproute2 sway-unwrapped util-linux yuna ]);
+  headlessInner = script "agent-headless-inner" (with pkgs; [ coreutils dbus gnused iproute2 sway-unwrapped util-linux yuna ]);
+  # Claude Code's folder for each of the owner's accounts: Pluto starts the second one with
+  # CLAUDE_CONFIG_DIR, and Claude Code then reads nothing from ~/.claude.
+  claudeHomes = [ ".claude" ".claude-compte-2" ];
   # Each skill's files linked one by one, so that skills the tools install themselves can sit beside
   # them.
   skillsIn = target: {
@@ -28,13 +31,6 @@ let
 in
 {
   home.file = {
-    # Claude Code
-    ".claude/CLAUDE.md".source = rules;
-    # Claude Code's subagents for the Claude rows of the delegate skill's table, each with its model
-    # and effort. The folder is linked whole, read-only: home-manager's claude-code module notes that
-    # Claude Code's agent scanner takes only regular files, so one link per file could be skipped.
-    # A real ~/.claude/agents folder must be moved away before switching.
-    ".claude/agents".source = ./agents/claude-agents;
     # Codex
     ".codex/AGENTS.md".source = rules;
     # Grok
@@ -46,10 +42,28 @@ in
     # Antigravity (agy CLI and IDE)
     ".gemini/config/AGENTS.md".source = rules;
   }
-  # Claude Code's skills
-  // skillsIn ".claude/skills"
+  # Claude Code: the rules, the skills, and its subagents for the Claude rows of the delegate skill's
+  # table, each with its model and effort. That folder is linked whole, read-only: home-manager's
+  # claude-code module notes that Claude Code's agent scanner takes only regular files, so one link
+  # per file could be skipped. A real agents folder must be moved away before switching.
+  // lib.mergeAttrsList (map (home: {
+    "${home}/CLAUDE.md".source = rules;
+    "${home}/agents".source = ./agents/claude-agents;
+  } // skillsIn "${home}/skills") claudeHomes)
   # Antigravity's skills (CLI, IDE, and symlinked into Pluto's isolated Antigravity profile)
   // skillsIn ".gemini/config/skills";
+
+  # An account without settings starts with Claude Code's own attribution lines turned off (the rules,
+  # section 7). Claude Code writes that file afterwards, so one that exists is left alone.
+  home.activation.claudeSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    for home in ${lib.escapeShellArgs claudeHomes}; do
+      [ -e "$HOME/$home/settings.json" ] || run install -Dm600 ${
+        pkgs.writeText "claude-settings.json" (builtins.toJSON {
+          attribution = { commit = ""; pr = ""; sessionUrl = false; };
+        })
+      } "$HOME/$home/settings.json"
+    done
+  '';
 
   # Pluto isolates each Antigravity instance's GEMINI_HOME under ~/.pluto and links only the skill
   # directories back to ~/.gemini, so link the global rules into each existing Pluto profile too.
@@ -98,9 +112,11 @@ in
   # The agents' commands: public-check, provider-check, and running a program with a window away
   # from the owner's desktop, data and network, or on the desktop on purpose: the services that run
   # agents have no display (agents/isolation.nix).
+  # yuna itself is there for `yuna mcp`, the agents' toolbox, which each tool's own settings name.
   home.packages = [
     publicCheck
     providerCheck
+    yuna
     (script "agent-headless" (with pkgs; [ coreutils systemd util-linux ] ++ [ headlessInner ]))
     (script "owner-desktop" (with pkgs; [ coreutils gnused systemd ]))
   ];

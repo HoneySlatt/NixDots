@@ -66,6 +66,14 @@ if [ "$AGENT_HEADLESS_COMPOSITOR" = sway ]; then
     for s in "$run"/sway-ipc.*.sock; do
         [ -S "$s" ] && export SWAYSOCK=$s
     done
+else
+    # The last line Yuna prints names the socket that `yuna msg` asks.
+    for _ in $(seq 50); do
+        YUNA_SOCKET=$(sed -n 's/^YUNA_SOCKET=//p' "$root/compositor.log")
+        [ -z "$YUNA_SOCKET" ] || break
+        sleep 0.1
+    done
+    export YUNA_SOCKET
 fi
 unset AGENT_HEADLESS_COMPOSITOR AGENT_HEADLESS_GPU AGENT_HEADLESS_OUTPUT
 
