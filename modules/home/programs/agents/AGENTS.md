@@ -74,7 +74,20 @@ others), in every project. Each tool reads this one file where it looks for its 
 - When several milestones or tasks can advance at once without waiting for each other, propose it to
   the owner, in any project and however many there are; launch them on the owner's go. Say what each
   touches, where they may collide, and what the machine and the accounts can bear. Each has its own
-  session and worktree; the sessions message each other when a change of one touches another.
+  session and worktree.
+- Sessions that run at the same time write to each other, in one project or across projects, when it
+  is useful to the one that reads:
+  - before touching a file that the other changes, when taking a number that both use (an ADR's),
+    before merging into `main`, then once merged, naming the shared files changed;
+  - when a change, a contract or a decision of the owner's alters what the other builds, or answers
+    what its project asked of this one;
+  - when something found here is the other's: a bug, a need, a trap of a shared tool or the machine.
+- Such a message is short and says what changed, where, and what it asks. No progress report, no
+  thanks, no answer when none is needed. It informs: it gives no order and no go, which stay the
+  owner's. What a private project holds never enters a public one through it.
+- Pluto's `t3_project_list` and `t3_thread_list` find the sessions, `t3_thread_send` writes to one;
+  else the tool's own means. When no session of the other project runs, open an issue there or tell
+  the owner; never start a session for it. A delegated task writes to no session.
 - A review closes each milestone, an audit closes each stage and comes before each release, and the
   owner may ask for one at any time (`audits.md`).
 - An idea outside the current work is written down, in the PLAN or as an issue, not done on the side.
