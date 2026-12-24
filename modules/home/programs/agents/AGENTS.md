@@ -71,6 +71,10 @@ others), in every project. Each tool reads this one file where it looks for its 
   written into `docs/PLAN.md`.
 - Prefer one milestone per session: the next one starts in a new session, which reads the repository
   again. If the owner says to continue, continue.
+- When several milestones or tasks can advance at once without waiting for each other, propose it to
+  the owner, in any project and however many there are; launch them on the owner's go. Say what each
+  touches, where they may collide, and what the machine and the accounts can bear. Each has its own
+  session and worktree; the sessions message each other when a change of one touches another.
 - A review closes each milestone, an audit closes each stage and comes before each release, and the
   owner may ask for one at any time (`audits.md`).
 - An idea outside the current work is written down, in the PLAN or as an issue, not done on the side.
