@@ -30,20 +30,22 @@ cat >"$root/session-bus.conf" <<EOF
   </policy>
 </busconfig>
 EOF
-dbus-daemon --config-file="$root/session-bus.conf" --fork
+# The bus and the compositor keep their own libraries: a project's `nix develop` may set
+# LD_LIBRARY_PATH to another D-Bus, with which dbus-daemon does not start. The command keeps it.
+env -u LD_LIBRARY_PATH dbus-daemon --config-file="$root/session-bus.conf" --fork
 export DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus"
 
 case "$AGENT_HEADLESS_COMPOSITOR" in
     yuna)
         draw=()
         [ "$AGENT_HEADLESS_GPU" = false ] || draw=(--gpu)
-        yuna --headless --agent-seat "${draw[@]}" --output "$AGENT_HEADLESS_OUTPUT" \
+        env -u LD_LIBRARY_PATH yuna --headless --agent-seat "${draw[@]}" --output "$AGENT_HEADLESS_OUTPUT" \
             >"$root/compositor.log" 2>&1 &
         ;;
     sway)
         printf 'output HEADLESS-1 resolution 3840x2160\n' >"$root/sway.conf"
         WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
-            sway -c "$root/sway.conf" >"$root/compositor.log" 2>&1 &
+            env -u LD_LIBRARY_PATH sway -c "$root/sway.conf" >"$root/compositor.log" 2>&1 &
         ;;
 esac
 compositor_pid=$!
