@@ -14,7 +14,7 @@ let
   publicCheck = script "public-check" (with pkgs; [ coreutils gawk git gnugrep gnused ]);
   # The marks of providers that are down, and whether one is back (the delegate skill, section "A
   # provider that is down").
-  providerCheck = script "provider-check" (with pkgs; [ coreutils curl gnused jq util-linux yq-go ]);
+  providerCheck = script "provider-check" (with pkgs; [ coreutils curl gnused jq util-linux ]);
   yuna = inputs.yuna.packages.${pkgs.stdenv.hostPlatform.system}.default;
   headlessInner = script "agent-headless-inner" (with pkgs; [ coreutils dbus gnused iproute2 sway-unwrapped util-linux yuna ]);
   # Claude Code's folder for each of the owner's accounts: Pluto starts the second one with

@@ -38,13 +38,13 @@ provider's file in the down-provider folder (next section).
 | checker | 1 | Opus 5.5, high | `claudeAgent`, `claude-opus-5-5`, `{effort: "high"}` | `checker` | `claude` |
 | reviewer-closing | 1 | Opus 5.5, max | `claudeAgent`, `claude-opus-5-5`, `{effort: "max"}` | `reviewer-closing` | `claude` |
 | challenger | 1 | Opus 5.5, max | as reviewer-closing | `challenger` | `claude` |
-| reader | 1 | DeepSeek V4.1 Flash, high; max for hard reading | `deepseekHarness_deepseek`, `deepseek-official/deepseek-flash`, `{reasoningEffort: "high"}` | — | `deepseek` |
+| reader | 1 | DeepSeek V4.1 Flash, high; max for hard reading | `opencode_opencode`, `deepseek/deepseek-flash`, `{variant: "high"}` | — | `deepseek` |
 | reader | 2 | Sonnet 5.5, high | `claudeAgent`, `claude-sonnet-5-5`, `{effort: "high"}` | `reader` | `claude` |
 | reader | 3 | none: defer the task | | | |
 | web-research | 1 | Sonnet 5.5, high | as reader 2 | `web-research` | `claude` |
 | author-bounded | 1 | Sonnet 5.5, high | as reader 2 | `author-bounded` | `claude` |
 | author-bounded | 2 | Opus 5.5, xhigh | as author-hard | `author-hard` | `claude` |
-| reviewer-second | 1 | DeepSeek V4.1 Flash, max | as reader 1, `{reasoningEffort: "max"}` | — | `deepseek` |
+| reviewer-second | 1 | DeepSeek V4.1 Flash, max | as reader 1, `{variant: "max"}` | — | `deepseek` |
 | reviewer-second | 2 | none: skip it | | | |
 
 - Take the first row you can reach whose provider is not marked down. When no row is left, a
@@ -62,8 +62,8 @@ provider's file in the down-provider folder (next section).
 
 ## A provider that is down
 
-- A failure that will not pass by itself is noticed once and never retried: `QUOTA`,
-  `ACCOUNT_QUOTA` or `AUTH` from DeepSeek Harness, `usageLimitExceeded` from Codex, Claude's usage
+- A failure that will not pass by itself is noticed once and never retried: DeepSeek's balance used
+  up (HTTP 402) or its key refused (401), `usageLimitExceeded` from Codex, Claude's usage
   limit (its message gives the reset time), "cannot run a child task" from Pluto. It does not count
   as a correction round.
 - The lead then marks the provider down and takes the next row: `provider-check --down <mark>
@@ -88,8 +88,8 @@ provider's file in the down-provider folder (next section).
   when Pluto last read them (`checkedAt`); windows already reset are not listed. A window at 100
   marks the provider down without a call: `provider-check --down claude USAGE_LIMIT
   "<resetsAt>"`. Pluto knows windows only for Claude and Codex.
-- `provider-check <mark>` checks only `deepseek` for now: DeepSeek's balance, with Pluto's
-  DeepSeek Harness key. It prints `is_available`, the balance, and whether it deleted the mark.
+- `provider-check <mark>` checks only `deepseek` for now: DeepSeek's balance, with the key that
+  OpenCode uses. It prints `is_available`, the balance, and whether it deleted the mark.
   Its exit code:
   - 0: available; the mark is deleted, unless a lead wrote it during the check;
   - 1: unavailable; mark it down if it is not;

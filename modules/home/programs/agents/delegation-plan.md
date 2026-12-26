@@ -90,6 +90,10 @@ context; this plan works on routing.
     more); its subagent `reader-light` is removed.
 19. DeepSeek V4.1 Flash leaves web-research (3 failures in 4 replays); Sonnet 5.5, no longer on
     trial, becomes its only row.
+20. On 2026-12-26, DeepSeek is reached through OpenCode, not DeepSeek Harness: Pluto drops its own
+    drivers for it, Mistral and Ollama (Pluto's ADR-0112). The model and its roles do not change; a
+    first small reading task was right. The replays above ran in DeepSeek Harness. `provider-check`
+    asks OpenCode for the key: what step B says below of the Harness's file no longer holds.
 
 ## Design
 

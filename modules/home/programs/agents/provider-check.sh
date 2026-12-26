@@ -18,8 +18,8 @@
 # change takes a lock on the folder, so that deleting an expired mark cannot delete a newer one.
 #
 # Only deepseek can be checked for now: GET /user/balance on DeepSeek's API, with the key that
-# Pluto's DeepSeek Harness uses (read here, sent to curl on its standard input, never printed or
-# passed as an argument). It prints is_available and the balance only. Claude's usage windows are
+# OpenCode keeps (asked of OpenCode, sent to curl on its standard input, never printed or passed as
+# an argument). It prints is_available and the balance only. Claude's usage windows are
 # not exposed yet (Pluto, delegation plan step C): a claude mark expires at its check-after.
 #
 # Exit codes: 0 available (or --down and --list done), 1 unavailable, 2 usage error, 3 an error (no
@@ -31,9 +31,9 @@ set -Eeuo pipefail
 trap 'exit 3' ERR
 
 dir=${AGENT_PROVIDERS_DIR:-$HOME/.local/state/agents/providers}
-# Tests point these at a fake server on 127.0.0.1 and a fake credentials file.
+# Tests point these at a fake server on 127.0.0.1 and a fake OpenCode.
 balance_url=${PROVIDER_CHECK_DEEPSEEK_URL:-https://api.deepseek.com/user/balance}
-credentials=${PROVIDER_CHECK_DEEPSEEK_CREDENTIALS:-$HOME/.pluto/userdata/deepseek-harness/deepseekHarness_deepseek/.credentials.yaml}
+opencode=${PROVIDER_CHECK_OPENCODE:-opencode}
 
 usage() {
     echo "usage: provider-check <mark> | --down <mark> <code> [<check-after>] | --list" >&2
@@ -112,16 +112,15 @@ delete_mark() { # <mark> <its inode when the check began>
     echo "$1: mark deleted"
 }
 
-# The API key of Pluto's DeepSeek Harness. Pluto gives each provider instance its own Harness home
-# (DSH_HOME) and strips DEEPSEEK_* from its environment, so the Harness reads the key from that
-# home's credentials file, under the reference DEEPSEEK_API_KEY (its route's default apiKeyEnv).
+# The API key of the DeepSeek account that OpenCode uses: the active one, else the first.
 deepseek_key() {
     local key
-    [ -r "$credentials" ] || fail 3 "deepseek: cannot read DeepSeek Harness's credentials: $credentials"
-    # yq's errors are dropped: they could quote the file.
-    key=$(yq -e '.refs.DEEPSEEK_API_KEY | select(tag == "!!str")' "$credentials" 2>/dev/null) ||
-        fail 3 "deepseek: no key at refs.DEEPSEEK_API_KEY in $credentials"
-    [[ $key =~ ^[[:graph:]]+$ ]] || fail 3 "deepseek: the key in $credentials is not one word"
+    # Errors are dropped, OpenCode's and jq's: they could quote the key.
+    key=$(timeout 20 "$opencode" auth export deepseek 2>/dev/null |
+        jq -r '[.[] | select(.value.type == "key")]
+            | (map(select(.active)) + .)[0].value.key | strings' 2>/dev/null) ||
+        fail 3 "deepseek: OpenCode gave no account for DeepSeek (opencode auth list)"
+    [[ $key =~ ^[[:graph:]]+$ ]] || fail 3 "deepseek: OpenCode holds no API key for DeepSeek"
     printf '%s' "$key"
 }
 
@@ -148,7 +147,7 @@ check_deepseek() {
     body=${answer%$'\n'*}
     case "$status" in
         200) ;;
-        401) fail 3 "deepseek: HTTP 401, the key in $credentials was refused" ;;
+        401) fail 3 "deepseek: HTTP 401, OpenCode's key for DeepSeek was refused" ;;
         *) fail 3 "deepseek: HTTP $status from $balance_url" ;;
     esac
     # Not jq -e: it fails on a false value.

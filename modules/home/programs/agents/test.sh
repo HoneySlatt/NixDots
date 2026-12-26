@@ -4,7 +4,7 @@
 #   bash test.sh [<public-check> <agent-headless> [<provider-check>]]
 #
 # public-check runs in a throwaway repository with a throwaway list of terms. provider-check runs on
-# a throwaway folder of marks, a fake credentials file and a fake DeepSeek server on 127.0.0.1: it
+# a throwaway folder of marks, a fake OpenCode and a fake DeepSeek server on 127.0.0.1: it
 # never reaches the network. agent-headless starts its headless compositors, but never touches the
 # owner's display: the test checks that the command sees only its own. Prints each failure, and
 # exits 1 if there is one.
@@ -118,13 +118,17 @@ for _ in $(seq 50); do [ -s "$fake/port" ] && break; sleep 0.1; done
 export AGENT_PROVIDERS_DIR=$repo/.git/providers
 PROVIDER_CHECK_DEEPSEEK_URL=http://127.0.0.1:$(cat "$fake/port")/user/balance
 export PROVIDER_CHECK_DEEPSEEK_URL
-export PROVIDER_CHECK_DEEPSEEK_CREDENTIALS=$fake/credentials.yaml
-cat >"$PROVIDER_CHECK_DEEPSEEK_CREDENTIALS" <<EOF
-version: 1
-records: {}
-refs:
-  DEEPSEEK_API_KEY: "$key"
+# A fake OpenCode, which exports what the file "accounts" holds and fails without it.
+export PROVIDER_CHECK_OPENCODE=$fake/opencode
+cat >"$PROVIDER_CHECK_OPENCODE" <<EOF
+#!$BASH
+[ "\$*" = "auth export deepseek" ] && cat "\${FAKE_ACCOUNTS:-$fake/accounts}"
 EOF
+chmod +x "$PROVIDER_CHECK_OPENCODE"
+account() { # <key> <active>
+    printf '{"id": "a", "integrationID": "deepseek", "label": "DeepSeek", "active": %s, "value": {"type": "key", "key": "%s"}}' "$2" "$1"
+}
+printf '[%s, %s]' "$(account sk-another false)" "$(account "$key" true)" >"$fake/accounts"
 answer() { printf '%s\n%s' "$1" "$2" >"$fake/answer"; }
 mark=$AGENT_PROVIDERS_DIR/deepseek
 available='{"is_available": true, "balance_infos": [{"currency": "USD", "total_balance": "1.50", "granted_balance": "0.00", "topped_up_balance": "1.50"}]}'
@@ -165,13 +169,16 @@ CURL_HOME=$fake/curl-home expect "a curlrc" 0 "$provider" deepseek
 printf '%s' wrong-key >"$fake/key"
 expect "a key the server refuses" 3 "$provider" deepseek
 printf '%s' "$key" >"$fake/key"
-PROVIDER_CHECK_DEEPSEEK_CREDENTIALS=$fake/missing.yaml expect "no credentials file" 3 "$provider" deepseek
-printf 'version: 1\nrefs: {}\n' >"$fake/empty.yaml"
-PROVIDER_CHECK_DEEPSEEK_CREDENTIALS=$fake/empty.yaml expect "no key in the credentials file" 3 "$provider" deepseek
-# An alias to no anchor: yq's error would quote the key.
-printf 'refs:\n  DEEPSEEK_API_KEY: *%s\n' "$key" >"$fake/broken.yaml"
-PROVIDER_CHECK_DEEPSEEK_CREDENTIALS=$fake/broken.yaml expect "a credentials file yq cannot read" 3 "$provider" deepseek
+printf '[%s]' "$(account "$key" false)" >"$fake/one"
+FAKE_ACCOUNTS=$fake/missing expect "OpenCode fails" 3 "$provider" deepseek
+PROVIDER_CHECK_OPENCODE=$fake/missing expect "no OpenCode" 3 "$provider" deepseek
+printf '[]' >"$fake/none"
+FAKE_ACCOUNTS=$fake/none expect "no account for DeepSeek" 3 "$provider" deepseek
+# What jq cannot read: its error would quote the key.
+printf '%s' "$key" >"$fake/broken"
+FAKE_ACCOUNTS=$fake/broken expect "an export jq cannot read" 3 "$provider" deepseek
 [ -e "$mark" ] || { echo "FAIL a missing key deleted the mark"; failures=$((failures + 1)); }
+FAKE_ACCOUNTS=$fake/one expect "one account, not said active" 0 "$provider" deepseek
 # While curl waits on the server, the key must not be on the command line of any process of this
 # session (provider-check, curl, the shell between them).
 echo 2 >"$fake/delay"
