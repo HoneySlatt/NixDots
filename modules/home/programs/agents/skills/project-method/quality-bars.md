@@ -29,6 +29,14 @@ Every project, whatever its kind:
   maker, that was never measured is stated as unmeasured, never assumed.
 - Iteration: a full build, the tests and each CI job have budgets too; a CI job stays under
   20 minutes.
+- Rust builds, from measures on the owner's projects in December 2026:
+  - `[profile.dev] debug = "line-tables-only"`, which keeps backtraces, and a `debugging` profile
+    that inherits `dev` with `debug = true` for the debugger: in every project;
+  - the `mold` linker, in the development shell only: where a rebuild after one changed line gains
+    from it, measured before and after;
+  - fat LTO for published programs only: 13 to 19 % smaller, but two to three times longer to build;
+  - no sccache or kache by default: they spare the processor on fresh trees only, and one was found
+    restoring wrong files; no compressed `target/`: no gain measured.
 - A crash leaves a report the user can attach to an issue; nothing leaves the machine without the
   user's consent.
 - Bad input never crashes: parsers of untrusted data are fuzzed (`cargo fuzz`), `unsafe` is checked
